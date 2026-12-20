@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FTO EMT | Powered by EMSBoard</title>
+<style>
+*{box-sizing:border-box}body{font-family:'Segoe UI',system-ui,sans-serif;background:#0B1E33;color:#fff;margin:0}
+header{background:var(--agency-primary,#C1272D);padding:14px 22px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10;border-bottom:3px solid var(--agency-accent,#FFD100)}
+.container{max-width:1100px;margin:0 auto;padding:18px}
+.card{background:#132A4A;border:1px solid #1E3A5F;border-radius:14px;padding:16px;margin-bottom:14px}
+input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #1E3A5F;background:#0a1628;color:#fff;margin-top:6px}
+label{font-size:12px;font-weight:800;letter-spacing:.5px}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tab{padding:10px 16px;border-radius:20px;background:#0a1628;border:1px solid #1E3A5F;cursor:pointer;font-weight:800;font-size:13px}
+.tab.active{background:var(--agency-accent,#FFD100);color:#000}
+.progress{height:14px;background:#0a1628;border-radius:20px;overflow:hidden;border:1px solid #1E3A5F}
+.bar{height:100%;background:#00843D}
+.skill{background:#0B1E33;border:1px solid #1E3A5F;border-radius:10px;padding:12px;margin-bottom:10px}
+.skill-grid{display:grid;grid-template-columns:160px 1fr;gap:10px;margin-top:10px}
+.pill{display:inline-block;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:800}
+.pill.Competent{background:#00843D}.pill.Remediation{background:#C1272D}
+button{padding:11px 16px;border-radius:8px;border:0;font-weight:800;cursor:pointer}
+button.gold{background:var(--agency-accent,#FFD100);color:#000}button.green{background:#00843D;color:#fff}button.dark{background:#0a1628;color:#fff;border:1px solid #fff}
+h3{color:var(--agency-accent,#FFD100);font-size:15px}
+.logo{display:flex;align-items:center;gap:12px}.logo-title{color:#fff}.logo-title span{color:var(--agency-accent,#FFD100)}.logo-sub{color:#fff}
+/* Print / PDF - hide buttons + header controls, keep form */
+@media print {
+  button, .no-print, #saved { display: none !important; }
+  header > div:last-child { display: none !important; }
+  header { border-bottom: 2px solid #000 !important; background: #fff !important; color: #000 !important; padding: 8px 0 !important; }
+  header .logo-sub { color: #333 !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .card { border: 1px solid #ccc !important; box-shadow: none !important; background: #fff !important; break-inside: avoid; }
+  input, select, textarea { border: 1px solid #999 !important; }
+  a { text-decoration: none !important; color: #000 !important; }
+  @page { margin: 12mm; }
+}
+</style><script data-agency-colors>
+fetch('/api/agency',{headers:{Authorization:'Bearer '+(localStorage.getItem('als_token')||'')}}).then(r=>r.json()).then(a=>{
+  if(a && a.primary) document.documentElement.style.setProperty('--agency-primary', a.primary);
+  if(a && a.accent) document.documentElement.style.setProperty('--agency-accent', a.accent);
+}).catch(()=>{});
+</script>
+<style>[data-agency],[data-agency-logo]{visibility:hidden}</style>
+<meta name="format-detection" content="telephone=no,email=no,address=no"><style>a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}</style>
+</head>
+<body>
+<header><div class="logo"><img data-agency-logo src="emsboard-logo.png" alt="" style="height:64px;width:auto;vertical-align:middle;flex-shrink:0;image-rendering:auto;"><div class="logo-text" style="display:flex;flex-direction:column;justify-content:center;line-height:1;gap:2px;"><div class="logo-title" style="font-size:28px;font-weight:800;letter-spacing:1px;line-height:1;"><span data-agency="shortName">ALS</span> <span data-agency="city"></span></div><div class="logo-sub" style="font-size:11px;letter-spacing:2px;font-weight:700;opacity:0.9;line-height:1;" data-agency="tagline">DISPATCH • OPERATIONS</div></div></div><div><a href="/" style="background:#0a1628;color:var(--agency-accent,#FFD100);padding:10px 14px;border-radius:8px;font-weight:800;text-decoration:none;margin-right:8px;border:1px solid var(--agency-accent,#FFD100)">🏠 Dashboard</a> <a href="/mobile" style="background:#0a1628;color:var(--agency-accent,#FFD100);padding:10px 14px;border-radius:8px;font-weight:800;text-decoration:none;margin-right:8px;border:1px solid var(--agency-accent,#FFD100)">📱 Mobile</a> <a href="/tv" target="_blank" style="background:var(--agency-accent,#FFD100);color:#000;padding:10px 16px;border-radius:8px;font-weight:800;text-decoration:none;margin-right:8px">📺 TV Mode</a></div></header>
+<script>window.applyBranding=function(a){if(!a||!a.name)return;try{localStorage.setItem('als_agency_id',a.id||'');localStorage.setItem('als_branding',JSON.stringify(a));}catch(e){}document.title=a.name+' | Powered by EMSBoard';document.querySelectorAll('[data-agency="name"]').forEach(function(el){el.textContent=a.name;});document.querySelectorAll('[data-agency="shortName"]').forEach(function(el){el.textContent=a.shortName||a.name;});document.querySelectorAll('[data-agency="city"]').forEach(function(el){el.textContent=a.city||'';});document.querySelectorAll('[data-agency="tagline"]').forEach(function(el){el.textContent=a.tagline||'DISPATCH \u2022 OPERATIONS';});document.querySelectorAll('[data-agency="fullName"]').forEach(function(el){el.textContent=a.fullName||a.name;});if(a.logo)document.querySelectorAll('[data-agency-logo]').forEach(function(el){el.src=a.logo;el.style.display='';});var _ac=a.accent||a.accentColor||(a.colors&&a.colors.accent),_pr=a.primary||a.primaryColor||(a.colors&&a.colors.primary);if(_ac)document.documentElement.style.setProperty('--agency-accent',_ac);if(_pr)document.documentElement.style.setProperty('--agency-primary',_pr);document.querySelectorAll('[data-agency],[data-agency-logo]').forEach(function(el){el.style.visibility='visible';});};setTimeout(function(){document.querySelectorAll('[data-agency],[data-agency-logo]').forEach(function(el){el.style.visibility='visible';});},2000);try{var _b=JSON.parse(localStorage.getItem('als_branding')||'null');if(_b&&(localStorage.getItem('als_token')||localStorage.getItem('token')))window.applyBranding(_b);}catch(e){}</script>
+<div style="background:#0B1E33;padding:10px 22px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid #1E3A5F"></div>
+<div class="container">
+<div class="card"><div class="row">
+<div><label>TRAINEE</label><select id="traineeName"><option value="">Select trainee...</option></select></div>
+<div><label>FTO NAME</label><input id="fto" placeholder="FTO Name"></div>
+<div><label>FTO PIN</label><input id="pin" placeholder="PIN / Initials"></div>
+</div></div>
+<div class="tabs" id="tabs"></div>
+<div class="card"><div style="display:flex;justify-content:space-between"><b id="phaseTitle"></b><b id="pct"></b></div><div class="progress"><div class="bar" id="bar"></div></div><p id="phaseDesc" style="font-size:13px;opacity:.85"></p></div>
+<div id="skills"></div>
+<div class="card no-print"><button class="green" onclick="saveAll()">Save Progress</button> <button class="gold" onclick="window.print()">Print / PDF</button> <button class="dark" onclick="clearAll()">Reset</button> <span id="saved" style="font-size:12px"></span></div>
+<div class="card"><b>Supervisor Notes</b><textarea id="supNotes" rows="3" placeholder="Comments, remediation plan..."></textarea></div>
+</div>
+<script>
+const PHASES=[
+{id:0,name:"Phase 1 - Orientation",desc:"Observation only. No independent patient care. Rig check, equipment, policies, radio, documentation."},
+{id:1,name:"Phase 2 - Supervised Practice",desc:"Performs with FTO assist / supervision. Must show consistency before advancing."},
+{id:2,name:"Phase 3 - Evaluation",desc:"Leads calls, FTO observes only. Must be Competent in all skills to clear."}];
+const SKILLS=[
+{cat:"1. Operations",items:[["Rig check / Daily inspection","Daily check, inventory, restock"],["Radio / Dispatch","Clear radio traffic, your county procedures"],["Scene safety / PPE / Infection control","BSI, sharps, decon, exposure reporting"],["Documentation - ePCR","Accurate chart, times, narrative"],["Professionalism / HIPAA","Privacy, conduct, chain of command"]]},
+{cat:"2. Airway & Breathing",items:[["Airway assessment","Position, suction, OPA/NPA"],["Oxygen - NC, NRB, BVM","Flow rates, SpO2, titration"],["BVM ventilation","Rate, volume, seal, 1 and 2 rescuer"],["CPAP assist","Indications / contraindications per WA protocol"]]},
+{cat:"3. Assessment",items:[["Primary assessment","ABCs, LOC, chief complaint, life threats"],["Vital signs","BP, HR, RR, SpO2, Temp, BGL, pain"],["SAMPLE / OPQRST","History, allergies, meds"],["Secondary assessment","Head-to-toe / focused"]]},
+{cat:"4. Medical",items:[["Cardiac / AED","AED, CPR, aspirin, 12-lead placement"],["Respiratory / Anaphylaxis","Nebulizer assist, epi auto-injector"],["Stroke / AMS","Cincinnati / LAMS, BGL, last known well"],["Diabetic / Seizure / Overdose","Oral glucose, seizure precautions, naloxone"]]},
+{cat:"5. Trauma",items:[["Bleeding control","Pressure, tourniquet, wound packing"],["Shock recognition","Signs, positioning, rapid transport"],["Spinal motion restriction","C-collar, log roll per WA protocol"],["Splinting","Extremities, PMS checks"],["Burns / Environmental","Cooling/warming, transport decision"]]},
+{cat:"6. OB / Peds / Special",items:[["OB - Delivery / Newborn","Delivery kit, APGAR, warming"],["Pediatric assessment","Peds vitals, Broselow, sizing"],["Geriatric / Behavioral","De-escalation, fall risk, communication"]]},
+{cat:"7. Driving / Scene",items:[["Emergency driving","Lights/sirens, defensive, due regard"],["Navigation / MDT","Route, staging, size-up"],["Lifting / Moving","Stretcher, stair chair, body mechanics"],["Scene leadership - Phase 3","Leads, delegates, communicates"]]}
+];
+let curPhase=0, data=JSON.parse(localStorage.getItem('fto_emt')||'{}');
+function key(p,i,j){return p+'-'+i+'-'+j}
+function renderTabs(){document.getElementById('tabs').innerHTML=PHASES.map((p,i)=>`<div class="tab ${i===curPhase?'active':''}" onclick="curPhase=${i};render()">${p.name}</div>`).join('')}
+function render(){
+renderTabs();
+let ph=PHASES[curPhase];
+document.getElementById('phaseTitle').textContent=ph.name;
+document.getElementById('phaseDesc').textContent=ph.desc;
+let html='', total=0, comp=0;
+SKILLS.forEach((g,gi)=>{
+html+=`<h3>${g.cat} - ${ph.name}</h3>`;
+g.items.forEach((s,si)=>{
+let k=key(curPhase,gi,si), v=data[k]||{status:'Not Started',note:'',date:''};
+total++; if(v.status==='Competent') comp++;
+let pill=v.status!=='Not Started'?`<span class="pill ${v.status}">${v.status}</span>`:'';
+html+=`<div class="skill"><div><b>${s[0]}</b> ${pill}<br><small style="opacity:.75">${s[1]}</small><br><small>${v.date||''}</small></div><div class="skill-grid"><div><label>STATUS</label><select onchange="setStatus('${k}',this.value)"><option>Not Started</option><option>Observed</option><option>Assist</option><option>Independent</option><option>Competent</option><option>Remediation</option></select></div><div><label>NOTES / RUN # / FTO</label><input value="${(v.note||'').replace(/"/g,'')}" placeholder="Run #, what went well, FTO initials" onchange="setNote('${k}',this.value)"></div></div></div>`;
+});});
+document.getElementById('skills').innerHTML=html;
+let idx=0; document.querySelectorAll('#skills select').forEach(sel=>{let all=[];SKILLS.forEach((g,gi)=>g.items.forEach((s,si)=>all.push(key(curPhase,gi,si))));let k=all[idx++];if(data[k])sel.value=data[k].status;});
+let pct=total?Math.round(comp/total*100):0;
+document.getElementById('bar').style.width=pct+'%';
+document.getElementById('pct').textContent=pct+'% Competent ('+comp+'/'+total+')';
+}
+function setStatus(k,v){data[k]=data[k]||{};data[k].status=v;data[k].date=new Date().toLocaleDateString('en-GB')+' '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});saveAll(true);render();}
+function setNote(k,v){data[k]=data[k]||{};data[k].note=v;saveAll(true);}
+
+function ftoToken(){ return localStorage.getItem('token')||localStorage.getItem('als_token')||localStorage.getItem('jwt')||''; }
+async function ftoSaveServer(){
+  try{
+    const traineeEl=document.getElementById('traineeName');
+    const ftoEl=document.getElementById('fto');
+    const notesEl=document.getElementById('supNotes');
+    const r=await fetch('/api/fto',{method:'POST',headers:{'Content-Type':'application/json', ...(ftoToken()?{Authorization:'Bearer '+ftoToken()}:{})}, body:JSON.stringify({type:'emt', trainee:traineeEl&&traineeEl.selectedOptions[0]?traineeEl.selectedOptions[0].textContent:'', traineeId:traineeEl?traineeEl.value:'', fto:ftoEl?ftoEl.value:'', date:new Date().toISOString().slice(0,10), data:data, notes:notesEl?notesEl.value:''})});
+    const j=await r.json().catch(()=>({}));
+    if(j.ok){ const s=document.getElementById('saved'); if(s) s.textContent='Saved to server '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false}); }
+    else { console.warn('FTO server save:', j.msg); }
+  }catch(e){ console.warn('FTO server save failed, localStorage backup kept', e); }
+}
+async function ftoLoadServer(){
+  try{
+    const traineeEl=document.getElementById('traineeName');
+    const r=await fetch('/api/fto',{headers:{...(ftoToken()?{Authorization:'Bearer '+ftoToken()}:{})}});
+    const j=await r.json().catch(()=>({}));
+    if(j.ok && Array.isArray(j.fto) && traineeEl && traineeEl.value){
+      const rec=j.fto.slice().reverse().find(x=>x.type==='emt' && (String(x.traineeId||'')===String(traineeEl.value)||(x.trainee&&traineeEl.selectedOptions[0]&&x.trainee.toLowerCase()===traineeEl.selectedOptions[0].textContent.toLowerCase())));
+      if(rec && rec.data && Object.keys(rec.data).length){ data=rec.data; if(typeof render==='function') render(); const n=document.getElementById('supNotes'); if(n) n.value=rec.notes||''; }
+    }
+  }catch(e){}
+}
+
+function saveAll(silent){localStorage.setItem('fto_emt',JSON.stringify(data));localStorage.setItem('fto_emt_notes',document.getElementById('supNotes').value);ftoSaveServer(); document.getElementById('saved').textContent='Saved '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});}
+function clearAll(){if(confirm('Reset prototype?')){localStorage.removeItem('fto_emt');data={};render();}}
+document.getElementById('supNotes').value=localStorage.getItem('fto_emt_notes')||'';
+render();
+</script>
+<script>
+// Phase 1 branding - titles/logo/tagline from /api/agency
+fetch('/api/agency',{headers:{Authorization:'Bearer '+(localStorage.getItem('als_token')||localStorage.getItem('token')||'')}}).then(r=>r.json()).then(a=>{
+  if(!a || !a.name) return; try{localStorage.setItem('als_agency_id',a.id||'');localStorage.setItem('als_branding',JSON.stringify(a));}catch(e){}
+  document.title = a.name + ' — FTO EMT | Powered by EMSBoard';
+  document.querySelectorAll('[data-agency="name"]').forEach(el=>el.textContent=a.name);
+  document.querySelectorAll('[data-agency="shortName"]').forEach(el=>el.textContent=a.shortName||a.name);
+  document.querySelectorAll('[data-agency="city"]').forEach(el=>el.textContent=a.city||'');
+  document.querySelectorAll('[data-agency="tagline"]').forEach(el=>el.textContent=a.tagline||'DISPATCH \u2022 OPERATIONS');
+  document.querySelectorAll('[data-agency-logo]').forEach(el=>{el.src=a.logo||'emsboard-logo.png';el.style.display='';});
+  document.querySelectorAll('[data-agency="fullName"]').forEach(el=>el.textContent=a.fullName||a.name);
+}).catch(()=>{});
+</script>
+
+
+<script>
+(async function(){ const sel=document.getElementById('traineeName'); if(!sel) return;
+ try{ const r=await fetch('/api/fto/trainees',{headers:{Authorization:'Bearer '+(localStorage.getItem('als_token')||localStorage.getItem('token')||'')}});
+  const j=await r.json(); if(j.ok&&Array.isArray(j.trainees)){ j.trainees.forEach(t=>{ const o=document.createElement('option'); o.value=t.id; o.textContent=t.name; sel.appendChild(o); }); }
+ }catch(e){}
+ sel.addEventListener('change',()=>{ if(typeof ftoLoadServer==='function') ftoLoadServer(); });
+})();
+</script>
+</body></html>

@@ -1,0 +1,92 @@
+# EMSBoard
+
+Shift scheduling, crew assignment and live unit status for EMS
+agencies. A Node.js + PostgreSQL web app with a desktop page, a
+mobile page and a full-screen TV display.
+
+Each install is its own board for one agency. You start with an
+empty database and create your own admin account.
+
+## Features
+
+- **Dashboard**: coverage summary, shifts on now and incoming,
+  unit status, weather and NWS alerts
+- **Dispatch**: per-unit status (Available, Enroute, At Scene,
+  Transport, At Facility, Lunch, Out of Service, Off Duty).
+  Units whose shift has not started show their start time
+- **Shifts and crew**: add and edit shifts with 24-hour time
+  wheels, crew pickers sorted A to Z, and overlap warnings
+- **Messages**: direct messages between users, with notifications
+- **Users and roles**: permission-based access, FTO trainee flag,
+  accounts that can be hidden from lists
+- **TV mode**: full-screen display with a long-lived TV login,
+  auto-refresh, NWS alert bar, safety message bar, unit status
+  bar and seasonal holiday themes
+- **Mobile page**: lightweight view for phones
+
+## Install
+
+Requirements: a current Node.js LTS and PostgreSQL.
+
+1. Create an empty database and a user for it:
+
+        sudo -u postgres psql
+        CREATE ROLE emsboard_user LOGIN PASSWORD 'choose-a-password';
+        CREATE DATABASE emsboard OWNER emsboard_user;
+
+2. Install dependencies:
+
+        npm install --omit=dev
+
+3. Run the setup wizard:
+
+        node setup.js
+
+   It asks for the database URL, port, agency name, city, state,
+   time zone and your admin login. It then creates the tables,
+   your agency and admin account, a random JWT secret, and an
+   `ecosystem.config.js` file (keep that file private).
+
+4. Start the server:
+
+        pm2 start ecosystem.config.js
+
+   or run `node server.js` with the settings from that file set
+   as environment variables. Then open `http://your-server:PORT`
+   and log in.
+
+Put a reverse proxy with HTTPS (nginx, Caddy or similar) in front
+of it for anything beyond a local network.
+
+## Optional settings
+
+Environment variables, all optional:
+
+- `AIRNOW_KEY`: air quality data
+- `WSDOT_KEY`: Washington State mountain pass data (enables the
+  pass links; leave unset elsewhere)
+
+Email notifications stay off until SMTP is configured.
+
+## Project layout
+
+    server.js           API server (Node.js)
+    setup.js            first-run setup wizard
+    schema.sql          empty database schema
+    public/index.html   desktop app
+    public/mobile.html  mobile page
+    public/tv.html      TV display
+
+## Notes
+
+- Shift times are 24-hour, for example `18:00 - 06:00`.
+- Overnight shifts are supported.
+- TV logins use a separate token. It can only read the
+  dashboard, agency and weather alert data.
+- After changing `server.js`, restart the process. Pages in
+  `public/` only need a browser hard refresh; a TV display needs
+  a full page reload.
+
+## License
+
+MIT. See `LICENSE`.
