@@ -666,7 +666,7 @@ async function syncWeather(onlyId){
    const u='https://api.open-meteo.com/v1/forecast?latitude='+loc.lat
     +'&longitude='+loc.lon
     +'&current=temperature_2m,weather_code,wind_speed_10m'
-    +'&temperature_unit=fahrenheit&timezone='
+    +'&temperature_unit='+(weatherCfgFor(id).units==='metric'?'celsius':'fahrenheit')+'&wind_speed_unit='+(weatherCfgFor(id).units==='metric'?'kmh':'mph')+'&timezone='
     +encodeURIComponent(loc.timezone||'auto');
    const d=await (await fetch(u)).json();
    if(!d.current) continue;
@@ -679,8 +679,8 @@ async function syncWeather(onlyId){
    const wind=Math.round(d.current.wind_speed_10m||0);
    const w={temp:Math.round(d.current.temperature_2m),
     condition:map[d.current.weather_code]||'Partly Cloudy',
-    label:loc.label,details:loc.label+' - Wind '+wind+' mph - Auto '+agencyTime(),
-    wind:wind,aqi:null,aqiLabel:'Loading...'};
+    label:loc.label,details:loc.label+' - Wind '+wind+(weatherCfgFor(id).units==='metric'?' km/h':' mph')+' - Auto '+agencyTime(),
+    wind:wind,tempUnit:(weatherCfgFor(id).units==='metric'?'C':'F'),windUnit:(weatherCfgFor(id).units==='metric'?'km/h':'mph'),aqi:null,aqiLabel:'Loading...'};
    try{ if(await aqAirnow(id,loc,w)) lastAqiSync=attemptAt; }catch(e){}
    if(w.aqi==null) try{
     const aq='https://air-quality-api.open-meteo.com/v1/air-quality'
@@ -1424,7 +1424,7 @@ async function weatherCfgView(aid){
   const c=weatherCfgFor(aid), a=__agencies[aid]||{}; let loc=null;
   try{ loc=await agencyLoc(aid,a); }catch(e){}
   const k=String(c.airnowKey||'');
-  return {aqSource:c.aqSource==='airnow'?'airnow':'openmeteo',hasKey:!!k,keyHint:k.length>=12?('••••'+k.slice(-4)):(k?'••••':''),alerts:c.alerts!==false,manual:c.lat!=null&&c.lon!=null,label:loc?loc.label:'',lat:loc?loc.lat:null,lon:loc?loc.lon:null,city:a.city||'',state:a.state||'',aqOk:c.aqOk===undefined?null:c.aqOk,aqMsg:c.aqMsg||'',lastWeatherSync:lastWeatherSync,lastAqiSync:lastAqiSync,lastNwsSync:lastNwsSync};
+  return {aqSource:c.aqSource==='airnow'?'airnow':'openmeteo',hasKey:!!k,keyHint:k.length>=12?('••••'+k.slice(-4)):(k?'••••':''),units:c.units==='metric'?'metric':'imperial',alerts:c.alerts!==false,manual:c.lat!=null&&c.lon!=null,label:loc?loc.label:'',lat:loc?loc.lat:null,lon:loc?loc.lon:null,city:a.city||'',state:a.state||'',aqOk:c.aqOk===undefined?null:c.aqOk,aqMsg:c.aqMsg||'',lastWeatherSync:lastWeatherSync,lastAqiSync:lastAqiSync,lastNwsSync:lastNwsSync};
 }
 app.get('/api/weather-cfg',auth,canPerm('dispatch.manage'),async(req,res)=>{ res.json(Object.assign({ok:true},await weatherCfgView(agencyOf(req)))); });
 app.put('/api/weather-cfg',auth,canPerm('dispatch.manage'),async(req,res)=>{
@@ -1433,6 +1433,7 @@ app.put('/api/weather-cfg',auth,canPerm('dispatch.manage'),async(req,res)=>{
   if(typeof b.airnowKey==='string'&&b.airnowKey.trim()){ if(b.airnowKey.trim().length>200) return res.status(400).json({ok:false,error:'Key too long'}); p.airnowKey=b.airnowKey.trim(); p.aqOk=null; p.aqMsg=''; }
   if(b.clearKey===true){ p.airnowKey=''; p.aqOk=null; p.aqMsg=''; }
   if(typeof b.alerts==='boolean') p.alerts=b.alerts;
+  if(b.units==='metric'||b.units==='imperial') p.units=b.units;
   if(b.location&&typeof b.location==='object'){
     const la=Number(b.location.lat), lo=Number(b.location.lon);
     if(!isFinite(la)||!isFinite(lo)||Math.abs(la)>90||Math.abs(lo)>180) return res.status(400).json({ok:false,error:'Bad coordinates'});

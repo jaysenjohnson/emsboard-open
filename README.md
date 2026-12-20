@@ -184,7 +184,7 @@ Every other state shows a link to its official road-conditions site. If a state 
 
 ## Weather and air quality
 
-Settings > Integrations > Weather & Air Quality. Weather uses your agency's city by default (Open-Meteo, no key). You can look up and use a different location, choose the air-quality source (Open-Meteo, or AirNow with a free key from docs.airnowapi.org), and switch National Weather Service alerts (US only) on or off. Keys are saved in the database, not in files.
+Settings > Integrations > Weather & Air Quality. Weather uses your agency's city by default (Open-Meteo, no key). You can look up and use a different location, choose the air-quality source (Open-Meteo, or AirNow with a free key from docs.airnowapi.org), choose °F/mph or °C/km/h, and switch National Weather Service alerts (US only) on or off. Keys are saved in the database, not in files.
 
 ## Notes
 

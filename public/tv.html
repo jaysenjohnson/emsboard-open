@@ -302,7 +302,7 @@ async function loadData() {
     }
 
     var w = d.weather || {}; w.label=w.label||String(w.details||'').split(' - Wind')[0]; if(el('weatherTitle')&&w.label) el('weatherTitle').textContent=String(w.label).split(',')[0]+' Weather';
-    el('weather').innerHTML = '<div class="weather-big">' + (safe(w.temp) || '--') + '°F <small>' + safe(w.condition) + '</small></div><div style="font-size:16px;color:#B0C4DE;margin-top:10px">' + safe(w.details) + '</div><div style="font-size:18px;margin-top:14px">AQI: <b style="color:#FFD100">' + (safe(w.aqi) || '--') + ' - ' + safe(w.aqiLabel) + '</b></div><div style="font-size:14px;color:#B0C4DE;margin-top:14px">Auto-updated</div>';
+    el('weather').innerHTML = '<div class="weather-big">' + (safe(w.temp) || '--') + (w.tempUnit==='C'?'°C':'°F')+' <small>' + safe(w.condition) + '</small></div><div style="font-size:16px;color:#B0C4DE;margin-top:10px">' + safe(w.details) + '</div><div style="font-size:18px;margin-top:14px">AQI: <b style="color:#FFD100">' + (safe(w.aqi) || '--') + ' - ' + safe(w.aqiLabel) + '</b></div><div style="font-size:14px;color:#B0C4DE;margin-top:14px">Auto-updated</div>';
 
     el('passes').innerHTML = (d.passes || []).map(function(p) {
       return '<div class="item ' + safe(p.status) + '"><b>' + safe(p.name) + '</b> <span class="badge ' + safe(p.status) + '">' + safe(p.status) + '</span><br><small>' + safe(p.description) + '</small><br><small style="color:#B0C4DE">' + safe(p.source) + '</small></div>';
