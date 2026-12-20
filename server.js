@@ -47,7 +47,6 @@ const DEFAULT_AGENCY_ID = String(process.env.DEFAULT_AGENCY_ID || 'main').toLowe
 if(!/^[a-z0-9_-]{1,40}$/.test(DEFAULT_AGENCY_ID)){ console.error('FATAL: DEFAULT_AGENCY_ID may only use a-z, 0-9, - and _'); process.exit(1); }
 const DEFAULT_AGENCY_NAME = process.env.DEFAULT_AGENCY_NAME || 'My Agency';
 const APP_TZ = process.env.APP_TZ || 'America/Los_Angeles';
-const AIRNOW_KEY = process.env.AIRNOW_KEY || '';
 const DATABASE_URL = process.env.DATABASE_URL || '';
 const PORT = process.env.PORT || 10000;
 const _expEnv=__dirname.includes('emsboard-prod')?['emsboard_prod','3000']:__dirname.includes('emsboard-dev')?['emsboard_dev','3001']:null;
@@ -90,6 +89,7 @@ async function syncUsersToTable(){ if(!pgPool) return; try{ await ensureUsersTab
  }catch(e){ console.error('[users sync]',e&&e.message); } }
 async function loadUsersFromTable(){ if(!pgPool) return; try{ await ensureUsersTable(); const r=await pgPool.query(`SELECT * FROM users ORDER BY id`); if(r.rows.length){ USERS=r.rows.map(row=>{ const u={...(row.extra||{}),id:row.id}; for(const k of Object.keys(USER_COLS)){ const v=row[USER_COLS[k]]; if(v!==null&&v!==undefined) u[k]=v; } if(row.permissions) u.permissions=row.permissions; if(row.privacy) u.privacy=row.privacy; if(!u.agencyId) u.agencyId=DEFAULT_AGENCY_ID; if(!u.employment_status) u.employment_status='active'; return u; }); console.log('[users] loaded '+USERS.length+' from table'); } else { await syncUsersToTable(); console.log('[users] backfilled table from blob: '+USERS.length); } }catch(e){ console.error('[users load]',e&&e.message); } }
 
+let weatherCfgByAgency = {};
 let roadApiByAgency = {};
 let passes = JSON.parse(JSON.stringify(DEFAULTS.passes));
 let weather = JSON.parse(JSON.stringify(DEFAULTS.weather));
@@ -276,7 +276,7 @@ await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_shifts_date ON shifts (date)`
       if(r.rows.length>0 && r.rows[0].data){
         const s=r.rows[0].data;
         if(s.users && s.users.length>=USERS.length){
-          USERS=s.users; USERS.forEach(u=>{ if(!u.agencyId) u.agencyId=DEFAULT_AGENCY_ID; }); [events, shifts, incidents, employees, fleetUnits, ftoRecords, ftoSupervisor, MESSAGES].forEach(arr=>{ (arr||[]).forEach(x=>{ if(!x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); passes=s.passes||passes; if(s.messageConfigByAgency)messageConfigByAgency=s.messageConfigByAgency; if(s.coverageConfigsByAgency)coverageConfigsByAgency=s.coverageConfigsByAgency; if(s.holidayThemes) holidayThemes={...DEFAULTS.holidayThemes, ...s.holidayThemes}; if(s.holidayThemesByAgency) holidayThemesByAgency=s.holidayThemesByAgency; if(!holidayThemesByAgency[DEFAULT_AGENCY_ID]) holidayThemesByAgency[DEFAULT_AGENCY_ID]={...holidayThemes}; weather=s.weather||weather; shifts=s.shifts||shifts; unitStatuses=s.unitStatuses||{}; fleetUnits=s.fleetUnits||[]; nextFleetUnitId=s.nextFleetUnitId||(fleetUnits.reduce((m,u)=>Math.max(m,u.id||0),0)+1); safetyMessage=s.safetyMessage||safetyMessage; safetyMessagesByAgency=s.safetyMessagesByAgency||{}; trainingLinksByAgency=s.trainingLinksByAgency||{}; roadSiteByAgency=s.roadSiteByAgency||{}; roadApiByAgency=s.roadApiByAgency||{}; if(!safetyMessagesByAgency[DEFAULT_AGENCY_ID] && safetyMessage) safetyMessagesByAgency[DEFAULT_AGENCY_ID]=safetyMessage; events=s.events||events;
+          USERS=s.users; USERS.forEach(u=>{ if(!u.agencyId) u.agencyId=DEFAULT_AGENCY_ID; }); [events, shifts, incidents, employees, fleetUnits, ftoRecords, ftoSupervisor, MESSAGES].forEach(arr=>{ (arr||[]).forEach(x=>{ if(!x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); passes=s.passes||passes; if(s.messageConfigByAgency)messageConfigByAgency=s.messageConfigByAgency; if(s.coverageConfigsByAgency)coverageConfigsByAgency=s.coverageConfigsByAgency; if(s.holidayThemes) holidayThemes={...DEFAULTS.holidayThemes, ...s.holidayThemes}; if(s.holidayThemesByAgency) holidayThemesByAgency=s.holidayThemesByAgency; if(!holidayThemesByAgency[DEFAULT_AGENCY_ID]) holidayThemesByAgency[DEFAULT_AGENCY_ID]={...holidayThemes}; weather=s.weather||weather; shifts=s.shifts||shifts; unitStatuses=s.unitStatuses||{}; fleetUnits=s.fleetUnits||[]; nextFleetUnitId=s.nextFleetUnitId||(fleetUnits.reduce((m,u)=>Math.max(m,u.id||0),0)+1); safetyMessage=s.safetyMessage||safetyMessage; safetyMessagesByAgency=s.safetyMessagesByAgency||{}; trainingLinksByAgency=s.trainingLinksByAgency||{}; roadSiteByAgency=s.roadSiteByAgency||{}; roadApiByAgency=s.roadApiByAgency||{}; weatherCfgByAgency=s.weatherCfgByAgency||{}; if(!safetyMessagesByAgency[DEFAULT_AGENCY_ID] && safetyMessage) safetyMessagesByAgency[DEFAULT_AGENCY_ID]=safetyMessage; events=s.events||events;
     if(Array.isArray(s.notifications)) notifications=s.notifications; if(s.userNotificationPrefs) userNotificationPrefs=s.userNotificationPrefs; if(s.notificationRead) notificationRead=s.notificationRead; if(s.notificationDeleted) notificationDeleted=s.notificationDeleted; if(s.nextNotificationId) nextNotificationId=s.nextNotificationId; if(Array.isArray(s.weatherAlerts)) weatherAlerts=s.weatherAlerts; if(s.seenWeatherAlertIds && typeof s.seenWeatherAlertIds==='object' && !Array.isArray(s.seenWeatherAlertIds)) seenWeatherAlertIds=s.seenWeatherAlertIds; if(s.lastNwsSync) lastNwsSync=s.lastNwsSync; if(s.seenCoverageGaps && typeof s.seenCoverageGaps==='object') seenCoverageGaps=s.seenCoverageGaps; if(s.lastCoverageCheck) lastCoverageCheck=s.lastCoverageCheck; if(s.coverageConfig) COVERAGE_CONFIG={...COVERAGE_CONFIG, ...s.coverageConfig}; if(s.coverageConfigs && typeof s.coverageConfigs==='object') coverageConfigsByAgency=s.coverageConfigs; if(Array.isArray(s.messages)) MESSAGES=s.messages; if(Array.isArray(s.profilePosts)) profilePosts=s.profilePosts; if(s.nextProfilePostId) nextProfilePostId=s.nextProfilePostId; if(s.nextMessageId) nextMessageId=s.nextMessageId; if(s.messageConfig) MESSAGE_CONFIG={...MESSAGE_CONFIG, ...s.messageConfig}; if(Array.isArray(s.ftoRecords)) ftoRecords=s.ftoRecords; if(Array.isArray(s.ftoSupervisor)) ftoSupervisor=s.ftoSupervisor; if(s.ftoSupervisorNotes) ftoSupervisorNotes=s.ftoSupervisorNotes; if(Array.isArray(s.ftoSupervisorDeleted)) ftoSupervisorDeleted=s.ftoSupervisorDeleted;
 [shifts, events, incidents, employees, fleetUnits, ftoRecords, ftoSupervisor, MESSAGES, notifications].forEach(arr=>{ (arr||[]).forEach(x=>{ if(x && !x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); Object.keys(unitStatuses||{}).forEach(k=>{ if(unitStatuses[k] && !unitStatuses[k].agencyId) unitStatuses[k].agencyId=DEFAULT_AGENCY_ID; }); if(safetyMessage && !safetyMessage.agencyId) safetyMessage.agencyId=DEFAULT_AGENCY_ID;
           nextUserId=s.nextUserId||nextUserId; nextShiftId=s.nextShiftId||nextShiftId; nextEventId=s.nextEventId||nextEventId; employees=s.employees||employees; nextEmployeeId=s.nextEmployeeId||nextEmployeeId;
@@ -287,7 +287,7 @@ await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_shifts_date ON shifts (date)`
           if(s.lastCalSync) lastCalSync=s.lastCalSync;
         }
       } else {
-        await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO NOTHING`,[JSON.stringify({users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,roadSiteByAgency,roadApiByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,coverageConfigs:coverageConfigsByAgency})]);
+        await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO NOTHING`,[JSON.stringify({users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,roadSiteByAgency,roadApiByAgency,weatherCfgByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,coverageConfigs:coverageConfigsByAgency})]);
       }
       await loadUsersFromTable(); await loadFleetPassesFromTable(); await loadNotificationsFromTable(); await loadConfigsFromTable(); await loadSeenGapsFromTable(); await loadFtoFromTable(); await loadMessagingFromTable(); dbReady=true;
     })(); }catch(e){ console.error('[initDB] failed, retrying in 10s:',e.message); setTimeout(initDB,10000); }
@@ -458,7 +458,7 @@ async function _syncIf(name,stateFn,fn){
   if(_errCount===before) _syncSigs[name]=sig;
 }
 async function _saveDataImpl(){ if(!dbReady){ console.warn('[saveData] blocked: DB not loaded yet'); return; }
-  const payload={users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,roadSiteByAgency,roadApiByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,messages:MESSAGES,nextMessageId,profilePosts,nextProfilePostId,messageConfig:MESSAGE_CONFIG};
+  const payload={users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,roadSiteByAgency,roadApiByAgency,weatherCfgByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,messages:MESSAGES,nextMessageId,profilePosts,nextProfilePostId,messageConfig:MESSAGE_CONFIG};
   if(pgPool){ try{ await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data`,[JSON.stringify(payload)]); }catch(e){ console.error('[saveData] pg error', e && e.message); } } await _syncIf('users',()=>[USERS],syncUsersToTable); await _syncIf('fleet',()=>[fleetUnits,nextFleetUnitId,passes],syncFleetPassesToTable); await _syncIf('notif',()=>[nextNotificationId,notificationDeleted,notificationRead,notifications,userNotificationPrefs],syncNotificationsToTable); await _syncIf('configs',()=>[coverageConfigsByAgency,holidayThemesByAgency,safetyMessagesByAgency,messageConfigByAgency,unitStatuses,_CFG_COUNTERS.map(_cfgGet),_CFG_SYNCS.map(_cfgGet)],syncConfigsToTable);
  await _syncIf('gaps',()=>[seenCoverageGaps],syncSeenGapsToTable); await _syncIf('fto',()=>[ftoRecords,ftoSupervisor,ftoSupervisorDeleted,global.ftoSupervisorNotesByAgency],syncFtoToTable); await syncMessagingToTable();
 }
@@ -644,6 +644,7 @@ async function geocodeCity(name,state){
    state:x.admin1||''};
  }catch(e){ return null; } }
 async function agencyLoc(id,a){
+ { const wc=weatherCfgFor(id); if(wc.lat!=null&&wc.lon!=null) return {lat:wc.lat,lon:wc.lon,label:wc.label||(a&&a.city)||id,timezone:wc.timezone||(a&&a.timezone)||APP_TZ}; }
  if(a && a.weatherLat!=null && a.weatherLon!=null)
   return {lat:a.weatherLat,lon:a.weatherLon,
    label:a.weatherLabel||a.city||id,
@@ -680,7 +681,8 @@ async function syncWeather(onlyId){
     condition:map[d.current.weather_code]||'Partly Cloudy',
     label:loc.label,details:loc.label+' - Wind '+wind+' mph - Auto '+agencyTime(),
     wind:wind,aqi:null,aqiLabel:'Loading...'};
-   try{
+   try{ if(await aqAirnow(id,loc,w)) lastAqiSync=attemptAt; }catch(e){}
+   if(w.aqi==null) try{
     const aq='https://air-quality-api.open-meteo.com/v1/air-quality'
      +'?latitude='+loc.lat+'&longitude='+loc.lon+'&current=us_aqi,pm2_5';
     const aqj=await (await fetch(aq)).json();
@@ -715,6 +717,7 @@ async function syncNwsAlerts(onlyId){
   const loc=await agencyLoc(id,__agencies[id]||{});
   if(!loc) continue;
   try{
+   if(weatherCfgFor(id).alerts===false){ weatherAlertsByAgency[id]=[]; continue; }
    const u='https://api.weather.gov/alerts/active?point='
     +loc.lat+','+loc.lon;
    const r=await fetch(u,{headers:{
@@ -885,7 +888,7 @@ app.get('/api/dashboard',auth,async(req,res)=>{
     try{ _myEvents=await pgGetEvents(_aid); }catch(e){ _myEvents=filterAgency(events,_aid); } const _myFleet=filterAgency(fleetUnits,_aid); res.json({ok:true,user:req.user,passes:cleanPasses,roadSite:roadSiteFor(_aid),weather:(weatherByAgency[_aid]||weather),shifts:_myShifts,safetyMessage:getSafetyFor(_aid),events:_myEvents,unitStatuses:filterUnitStatuses(_aid),fleetUnits:_myFleet,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});
 });
 
-app.get('/api/status',auth,async(req,res)=>{ let _sc=0; try{ const _r=await pgPool.query('SELECT COUNT(*) c FROM shifts WHERE agency=$1',[String(agencyOf(req))]); _sc=+_r.rows[0].c; }catch(e){ _sc=filterAgency(shifts,agencyOf(req)).length; } res.json({ok:true,roads:!!(roadApiFor(agencyOf(req)).key),airnow:!!AIRNOW_KEY,jwt:!!process.env.JWT_SECRET,db:!!pgPool,dbReady,users:filterAgency(USERS,agencyOf(req)).length,shifts:_sc,passes:passes.length,events:filterAgency(events,agencyOf(req)).length,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});});
+app.get('/api/status',auth,async(req,res)=>{ let _sc=0; try{ const _r=await pgPool.query('SELECT COUNT(*) c FROM shifts WHERE agency=$1',[String(agencyOf(req))]); _sc=+_r.rows[0].c; }catch(e){ _sc=filterAgency(shifts,agencyOf(req)).length; } res.json({ok:true,roads:!!(roadApiFor(agencyOf(req)).key),airnow:(weatherCfgFor(agencyOf(req)).aqSource==='airnow'&&!!weatherCfgFor(agencyOf(req)).airnowKey),jwt:!!process.env.JWT_SECRET,db:!!pgPool,dbReady,users:filterAgency(USERS,agencyOf(req)).length,shifts:_sc,passes:passes.length,events:filterAgency(events,agencyOf(req)).length,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});});
 
 app.get('/api/events',auth,async(req,res)=>res.json({ok:true,events:await pgGetEvents(agencyOf(req)), lastCalSync, lastCalSyncMsg}));
 app.post('/api/events',auth,canPerm('events.manage'),async(req,res)=>{
@@ -1398,6 +1401,64 @@ app.post('/api/road-api/sync',auth,canPerm('dispatch.manage'),async(req,res)=>{
   res.json(Object.assign({ok:r.ok,msg:r.msg,count:r.count},roadApiView(aid)));
 });
 app.post('/api/refresh-passes',auth,canPerm('dispatch.manage'),async(req,res)=>{ const r=await syncRoads(); res.json(r); });
+function weatherCfgFor(id){ return weatherCfgByAgency[String(id)]||{}; }
+function wcSet(id,p){ const k=String(id); weatherCfgByAgency[k]=Object.assign({},weatherCfgByAgency[k]||{},p); return weatherCfgByAgency[k]; }
+function aqiLabelFor(v){ return v<=50?'Good':v<=100?'Moderate':v<=150?'Unhealthy for Sensitive':v<=200?'Unhealthy':v<=300?'Very Unhealthy':'Hazardous'; }
+async function aqAirnow(id,loc,w,force){
+  const c=weatherCfgFor(id);
+  if(!c.airnowKey||(!force&&c.aqSource!=='airnow')) return false;
+  try{
+    const base=process.env.AIRNOW_BASE||'https://www.airnowapi.org';
+    const r=await fetch(base+'/aq/observation/current/ziplatlong/?format=application/json&latitude='+loc.lat+'&longitude='+loc.lon+'&distance=50&API_KEY='+encodeURIComponent(c.airnowKey),{signal:AbortSignal.timeout(15000)});
+    if(r.status===401||r.status===403){ wcSet(id,{aqOk:false,aqMsg:'Key rejected (HTTP '+r.status+')'}); return false; }
+    if(!r.ok){ wcSet(id,{aqOk:false,aqMsg:'AirNow HTTP '+r.status}); return false; }
+    const j=await r.json(); let arr=Array.isArray(j)?j:null; if(!arr&&j&&typeof j==='object'){ for(const k of Object.keys(j)){ if(Array.isArray(j[k])){ arr=j[k]; break; } } } let best=null;
+    if(arr) for(const o of arr){ if(!o) continue; const raw=o.nowcastAQI!=null?o.nowcastAQI:o.AQI; if(raw==null||raw==='') continue; const v=Number(raw); if(isFinite(v)&&v>=0&&(!best||v>best.v)) best={v:v,name:o.parameterName||o.ParameterName||''}; }
+    if(!best){ wcSet(id,{aqOk:false,aqMsg:'No AirNow monitors reported near this location'}); return false; }
+    w.aqi=Math.round(best.v); w.aqiLabel=aqiLabelFor(w.aqi); w.aqiSource='AirNow '+(best.name||'');
+    wcSet(id,{aqOk:true,aqMsg:'AirNow '+(best.name||'')+' AQI '+w.aqi});
+    return true;
+  }catch(e){ wcSet(id,{aqOk:false,aqMsg:String((e&&e.message)||e).split(c.airnowKey).join('***').slice(0,120)}); return false; }
+}
+async function weatherCfgView(aid){
+  const c=weatherCfgFor(aid), a=__agencies[aid]||{}; let loc=null;
+  try{ loc=await agencyLoc(aid,a); }catch(e){}
+  const k=String(c.airnowKey||'');
+  return {aqSource:c.aqSource==='airnow'?'airnow':'openmeteo',hasKey:!!k,keyHint:k.length>=12?('••••'+k.slice(-4)):(k?'••••':''),alerts:c.alerts!==false,manual:c.lat!=null&&c.lon!=null,label:loc?loc.label:'',lat:loc?loc.lat:null,lon:loc?loc.lon:null,city:a.city||'',state:a.state||'',aqOk:c.aqOk===undefined?null:c.aqOk,aqMsg:c.aqMsg||'',lastWeatherSync:lastWeatherSync,lastAqiSync:lastAqiSync,lastNwsSync:lastNwsSync};
+}
+app.get('/api/weather-cfg',auth,canPerm('dispatch.manage'),async(req,res)=>{ res.json(Object.assign({ok:true},await weatherCfgView(agencyOf(req)))); });
+app.put('/api/weather-cfg',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const aid=agencyOf(req), b=req.body||{}, p={};
+  if(b.aqSource==='airnow'||b.aqSource==='openmeteo') p.aqSource=b.aqSource;
+  if(typeof b.airnowKey==='string'&&b.airnowKey.trim()){ if(b.airnowKey.trim().length>200) return res.status(400).json({ok:false,error:'Key too long'}); p.airnowKey=b.airnowKey.trim(); p.aqOk=null; p.aqMsg=''; }
+  if(b.clearKey===true){ p.airnowKey=''; p.aqOk=null; p.aqMsg=''; }
+  if(typeof b.alerts==='boolean') p.alerts=b.alerts;
+  if(b.location&&typeof b.location==='object'){
+    const la=Number(b.location.lat), lo=Number(b.location.lon);
+    if(!isFinite(la)||!isFinite(lo)||Math.abs(la)>90||Math.abs(lo)>180) return res.status(400).json({ok:false,error:'Bad coordinates'});
+    p.lat=la; p.lon=lo; p.label=String(b.location.label||'').slice(0,80); p.timezone=String(b.location.timezone||'').slice(0,60);
+  }
+  if(b.clearLocation===true){ p.lat=null; p.lon=null; p.label=''; p.timezone=''; }
+  wcSet(aid,p); await saveData();
+  try{ await syncWeather(aid); }catch(e){}
+  syncNwsAlerts(aid).catch(()=>{});
+  res.json(Object.assign({ok:true},await weatherCfgView(aid)));
+});
+app.post('/api/weather-cfg/lookup',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const b=req.body||{}, city=String(b.city||'').trim().slice(0,80), st=String(b.state||'').trim().slice(0,40);
+  if(!city) return res.status(400).json({ok:false,error:'Enter a city'});
+  const g=await geocodeCity(city,st);
+  if(!g) return res.json({ok:false,msg:'No match found'});
+  res.json({ok:true,label:g.label,lat:g.lat,lon:g.lon,timezone:g.timezone||''});
+});
+app.post('/api/weather-cfg/test-airnow',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const aid=agencyOf(req), c=weatherCfgFor(aid);
+  if(!c.airnowKey) return res.json(Object.assign({ok:false,msg:'No AirNow key saved'},await weatherCfgView(aid)));
+  const loc=await agencyLoc(aid,__agencies[aid]||{});
+  if(!loc) return res.json(Object.assign({ok:false,msg:'No location set'},await weatherCfgView(aid)));
+  const w={}; const ok=await aqAirnow(aid,loc,w,true); await saveData();
+  res.json(Object.assign({ok:ok,msg:weatherCfgFor(aid).aqMsg,aqi:w.aqi==null?null:w.aqi},await weatherCfgView(aid)));
+});
 app.post('/api/refresh-weather',auth,canPerm('dispatch.manage'),async(req,res)=>{ const r=await syncWeather(agencyOf(req)); syncNwsAlerts(agencyOf(req)).catch(()=>{}); res.json(r); });
 app.get('/api/auto-sync', auth,canPerm('dispatch.manage'),async(req,res)=>{ const w=await syncRoads(); const we=await syncWeather(); res.json({ok:true,roads:w,weather:we,calendar:{ok:true,msg:'External calendar sync removed - using local + ICS export only'},serverTime:agencyTime()}); });
 

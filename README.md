@@ -182,6 +182,10 @@ Selected roads refresh every 10 minutes on the Dashboard, TV display and mobile 
 
 Every other state shows a link to its official road-conditions site. If a state changes its API address, use the Advanced custom endpoint field (put {KEY} where the key goes).
 
+## Weather and air quality
+
+Settings > Integrations > Weather & Air Quality. Weather uses your agency's city by default (Open-Meteo, no key). You can look up and use a different location, choose the air-quality source (Open-Meteo, or AirNow with a free key from docs.airnowapi.org), and switch National Weather Service alerts (US only) on or off. Keys are saved in the database, not in files.
+
 ## Notes
 
 - Shift times are 24-hour, for example `18:00 - 06:00`.

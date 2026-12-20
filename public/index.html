@@ -92,24 +92,6 @@ window.saveRoadState=async function(){
 };
 })();
 </script>
-<div class="card" id="roadApiCard"><h2>🛣️ Live Road Feed</h2>
-<div id="raState" style="margin-bottom:8px">Loading...</div>
-<div id="raForm" style="display:none">
-<label>API key <span id="raHint"></span></label>
-<input type="password" id="raKey" placeholder="Paste key (saved on the server, never shown again)" autocomplete="off">
-<details style="margin:6px 0"><summary>Advanced: custom endpoint</summary>
-<input type="text" id="raEndpoint" placeholder="https://... (optional, put {KEY} where the key goes)">
-</details>
-<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
-<button type="button" id="raSave">Save</button>
-<button type="button" class="gray" id="raTest">Test connection</button>
-<button type="button" class="gray" id="raSync">Sync now</button>
-<button type="button" class="gray" id="raClear">Remove key</button></div>
-<div id="raMsg" style="margin:6px 0"></div>
-<div id="raListWrap" style="display:none">
-<input type="text" id="raSearch" placeholder="Search roads and passes...">
-<div id="raList" style="max-height:260px;overflow:auto;margin:6px 0"></div>
-<button type="button" id="raSaveSel">Save selection &amp; sync</button></div></div></div>
 <script>
 (function(){
 var cur=null,sel={};
@@ -121,15 +103,15 @@ function drawList(){
   var q=($('raSearch').value||'').toLowerCase(),h='';
   (cur.candidates||[]).forEach(function(c){
     if(q&&(c.name+' '+c.description).toLowerCase().indexOf(q)<0)return;
-    h+='<label style="display:block;padding:3px 0"><input type="checkbox" data-id="'+esc(c.id)+'"'+(sel[c.id]?' checked':'')+'> <b>'+esc(c.name)+'</b> <small>'+esc(c.status)+' - '+esc(c.description)+'</small></label>';
+    h+='<label><input type="checkbox" data-id="'+esc(c.id)+'"'+(sel[c.id]?' checked':'')+'><span style="flex:1"><b>'+esc(c.name)+'</b> <span class="badge '+esc(c.status)+'">'+esc(c.status)+'</span><br><small style="color:#9FB0C9">'+esc(c.description)+'</small></span></label>';
   });
   $('raList').innerHTML=h||'<small>Nothing to show yet. Click Test connection to load the list.</small>';
 }
 function render(v){
   if(!v||!v.ok&&v.error){msg(v&&v.error||'Error',true);return;}
-  cur=v;sel={};(v.selected||[]).forEach(function(i){sel[i]=true;});
+  cur=v;sel={};var hd=document.getElementById('rcHand');if(hd&&hd.getAttribute('data-s')!==String(!!v.supported)){hd.setAttribute('data-s',String(!!v.supported));hd.open=!v.supported;}(v.selected||[]).forEach(function(i){sel[i]=true;});
   var st=$('raState'),f=$('raForm');
-  if(!v.state){st.textContent='Choose your state in the Road Conditions card below first.';f.style.display='none';return;}
+  if(!v.state){st.textContent='Pick your state above first.';f.style.display='none';return;}
   if(!v.supported){st.textContent='There is no live feed for '+v.stateName+' yet. The board shows the link to the state site only.';f.style.display='none';return;}
   st.innerHTML=esc(v.stateName)+' - '+esc(v.feed)+'. Get a free key: <a href="'+esc(v.signup)+'" target="_blank" rel="noopener">'+esc(v.signup)+'</a>';
   f.style.display='';
@@ -161,20 +143,12 @@ window.addEventListener('load',function(){
 });
 })();
 </script>
-<div class="card" id="roadsCard"><h2>Road Conditions</h2>
-<p style="font-size:13px;color:#B0C4DE;margin-top:0">Optional. Add roads, passes or bridges your crews watch. Shown on the Dashboard and TV.</p>
-<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><label style="font-size:13px">Official state road site</label><select id="roadState"><option value="">None</option></select><button type="button" onclick="saveRoadState()">Save</button></div><div id="roadList"></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-<input id="roadName" placeholder="Name (e.g. I-90 Bridge)" style="flex:1;min-width:140px">
-<select id="roadStatus"><option>CLEAR</option><option>CAUTION</option><option>CLOSED</option><option>FREEZE</option></select>
-<input id="roadDesc" placeholder="Note (optional)" style="flex:2;min-width:160px">
-<button type="button" onclick="addRoad()">Add / update</button></div></div>
 <script>
 (function(){
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function hdr(){return {'Content-Type':'application/json',Authorization:'Bearer '+getToken()};}
 window.renderRoads=function(){var b=document.getElementById('roadList');if(!b)return;var L=window._passes||[];
- b.innerHTML=L.length?L.map(function(p,i){return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><b>'+esc(p.name)+'</b><span class="badge '+esc(p.status)+'">'+esc(p.status)+'</span><span style="flex:1;font-size:12px;color:#B0C4DE">'+esc(p.description)+'</span><button type="button" class="gray" onclick="delRoad('+i+')">Remove</button></div>';}).join(''):'<p style="font-size:13px;color:#B0C4DE">No entries yet.</p>';};
+ var M=L.map(function(p,i){return {p:p,i:i};}).filter(function(x){return !/^[A-Z]{2} API /.test(x.p.source||'');}); b.innerHTML=M.length?M.map(function(x){var p=x.p,i=x.i;return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><b>'+esc(p.name)+'</b><span class="badge '+esc(p.status)+'">'+esc(p.status)+'</span><span style="flex:1;font-size:12px;color:#B0C4DE">'+esc(p.description)+'</span><button type="button" class="gray" onclick="delRoad('+i+')">Remove</button></div>';}).join(''):'<p style="font-size:13px;color:#B0C4DE">Nothing added by hand yet.</p>';};
 window.addRoad=async function(){var n=document.getElementById('roadName').value.trim();if(!n){alert('Enter a name');return;}
  var r=await fetch('/api/passes',{method:'POST',headers:hdr(),body:JSON.stringify({name:n,status:document.getElementById('roadStatus').value,description:document.getElementById('roadDesc').value})});
  var j=await r.json();if(!j.ok){alert(j.msg||'Failed');return;}
@@ -275,8 +249,115 @@ if(typeof openSettings==='function' && !window._smtpHooked){
 <div id="sec-appearance" style="grid-column:1/-1;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fff;padding:14px 0 2px;border-bottom:1px solid #2A3F5F">🎨 Appearance <span style="font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:#B0C4DE">— What everyone sees</span></div>
 <div class="card" id="holidayThemesCard"><h2>🎄 Holiday Themes — TV</h2><p style="font-size:13px;color:#B0C4DE">Controls TV page only. Master OFF = no themes ever.</p><div class="ht-row"><label class="ht-switch"><input type="checkbox" id="ht-enabled" checked><span class="ht-slider"></span></label><span><b>Master: Holiday Themes ON</b></span></div><div class="ht-row"><label class="ht-switch"><input type="checkbox" id="ht-christmas" checked><span class="ht-slider"></span></label><span>🎄 Christmas (Dec 1 - Jan 2)</span></div><div class="ht-row"><label class="ht-switch"><input type="checkbox" id="ht-thanksgiving" checked><span class="ht-slider"></span></label><span>🍂 Thanksgiving (week of 4th Thu Nov)</span></div><div class="ht-row"><label class="ht-switch"><input type="checkbox" id="ht-halloween" checked><span class="ht-slider"></span></label><span>🎃 Halloween (Oct 20 - Nov 1)</span></div>
 <div class="ht-row"><label class="ht-switch"><input type="checkbox" id="ht-valentines" checked><span class="ht-slider"></span></label><span>❤️ Valentine's Day (Feb 10 - 15)</span></div><div class="ht-row"><label class="ht-switch"><input type="checkbox" id="ht-easter" checked><span class="ht-slider"></span></label><span>🐣 Easter (Good Friday - Easter Monday, auto)</span></div><div class="ht-row"><label class="ht-switch"><input type="checkbox" id="ht-memorial" checked><span class="ht-slider"></span></label><span>🇺🇸 Memorial Day (Fri - Mon of Memorial weekend)</span></div><div class="ht-row"><label class="ht-switch"><input type="checkbox" id="ht-independence" checked><span class="ht-slider"></span></label><span>🎆 Independence Day (Jul 1 - 5)</span></div><button type="button" class="green" onclick="saveHolidayThemes()" style="width:100%">Save Holiday Themes</button><div id="ht-status" class="msg hidden"></div></div>
-<div id="sec-integrations" style="grid-column:1/-1;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fff;padding:14px 0 2px;border-bottom:1px solid #2A3F5F">🔄 Integrations <span style="font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:#B0C4DE">— Calendar sync</span></div>
-<div class="card"><h2>🔑 API Status</h2><div id="apiStatus">Loading...</div><button type="button" class="gray" onclick="loadStatus()" style="margin-top:8px">↻ Check Status</button><p style="font-size:13px;color:#B0C4DE">Roads and weather refresh automatically every 10 minutes.</p><button type="button" onclick="refreshPasses()">↻ Refresh WSDOT</button><button type="button" class="blue" onclick="refreshWeather()" style="margin-top:8px">↻ Refresh Weather</button></div>
+<div id="sec-integrations" style="grid-column:1/-1;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fff;padding:14px 0 2px;border-bottom:1px solid #2A3F5F">🔄 Integrations <span style="font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:#B0C4DE">— Road feeds, calendar &amp; status</span></div>
+<div class="card" id="roadsCard"><h2>🛣️ Road Conditions</h2>
+<style>
+#roadsCard .rcSec{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8FA8C8;margin:22px 0 10px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
+#roadsCard .rcRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#roadsCard input[type=text],#roadsCard input[type=password]{width:100%;box-sizing:border-box;background:#0A1628;border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:9px 11px;font-size:14px;margin:0}
+#roadsCard .rcRow input[type=text]{width:auto}
+#roadsCard #raList label{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:8px;cursor:pointer}
+#roadsCard #raList label:hover{background:#1A2F4D}
+#roadsCard #raList input{width:auto;margin:3px 0 0}
+#roadsCard .rcHint{font-size:13px;color:#9FB0C9;margin:6px 0}
+#roadsCard .rcRow{justify-content:flex-start!important}
+#roadsCard .rcRow button{width:auto!important;margin:0!important;white-space:nowrap}
+#roadsCard #raList{border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:4px}
+#roadsCard #raList label+label{border-top:1px solid rgba(255,255,255,.05)}
+#roadsCard #roadList>div{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);margin:0!important}
+</style>
+<p style="font-size:13px;color:#B0C4DE;margin-top:0">Shown on the Dashboard, TV and mobile board. Pick your state, optionally connect its live feed, then choose what to display.</p>
+<div class="rcRow"><label for="roadState" style="min-width:60px">State</label><select id="roadState" style="min-width:200px"><option value="">None</option></select><button type="button" onclick="saveRoadState()">Save state</button></div>
+<div id="raState" class="rcHint">Loading...</div>
+<div id="raForm" style="display:none">
+<div class="rcSec">Live feed</div>
+<label for="raKey" style="display:block;margin:0 0 4px">API key <span id="raHint" class="rcHint"></span></label>
+<input type="password" id="raKey" placeholder="Paste key (saved on the server, never shown again)" autocomplete="off">
+<details style="margin:10px 0"><summary style="cursor:pointer;font-size:13px;color:#9FB0C9">Advanced: custom endpoint</summary>
+<div style="margin-top:8px"><input type="text" id="raEndpoint" placeholder="https://... (optional)"><div class="rcHint">Use {KEY} where the key goes. Only needed if the state changes its API address.</div></div></details>
+<div class="rcRow" style="margin:10px 0"><button type="button" id="raSave">Save key</button><button type="button" class="gray" id="raTest">Test connection</button><button type="button" class="gray" id="raSync">Sync now</button><button type="button" class="gray" id="raClear">Remove key</button></div>
+<div id="raMsg" class="rcHint"></div>
+<div id="raListWrap" style="display:none"><div class="rcSec">Roads and passes to show</div>
+<input type="text" id="raSearch" placeholder="Search roads and passes...">
+<div id="raList" style="max-height:280px;overflow:auto;margin:8px 0"></div>
+<div class="rcRow"><button type="button" id="raSaveSel">Save selection &amp; sync</button></div></div>
+</div>
+<details id="rcHand"><summary class="rcSec" style="cursor:pointer">Add a road by hand</summary>
+<div id="roadList"></div>
+<div class="rcRow" style="margin-top:10px">
+<input id="roadName" type="text" placeholder="Name (e.g. I-90 Bridge)" style="flex:1 1 180px;min-width:0">
+<select id="roadStatus" style="flex:0 0 130px;width:130px"><option>CLEAR</option><option>CAUTION</option><option>CLOSED</option><option>FREEZE</option></select>
+<input id="roadDesc" type="text" placeholder="Note (optional)" style="flex:2 1 220px;min-width:0">
+<button type="button" onclick="addRoad()">Add / update</button></div>
+</details>
+</div>
+
+<div class="card" id="weatherCard"><h2>🌤️ Weather &amp; Air Quality</h2>
+<style>
+#weatherCard .rcSec{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8FA8C8;margin:22px 0 10px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
+#weatherCard .rcRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-start!important}
+#weatherCard .rcRow button{width:auto!important;margin:0!important;white-space:nowrap}
+#weatherCard input[type=text],#weatherCard input[type=password]{width:100%;box-sizing:border-box;background:#0A1628;border:1px solid rgba(255,255,255,.12);color:#fff;border-radius:8px;padding:9px 11px;font-size:14px;margin:0}
+#weatherCard .rcRow input[type=text]{width:auto}
+#weatherCard .rcHint{font-size:13px;color:#9FB0C9;margin:6px 0}
+#weatherCard input[type=checkbox]{width:auto;margin:0}
+</style>
+<p style="font-size:13px;color:#B0C4DE;margin-top:0">Where the board gets its weather, air quality and weather alerts. Defaults to your agency's city.</p>
+<div class="rcSec" style="margin-top:14px;border-top:0;padding-top:0">Location</div>
+<div id="wxLoc" class="rcHint">Loading...</div>
+<div class="rcRow"><input type="text" id="wxCity" placeholder="City" style="flex:2 1 160px;min-width:0"><input type="text" id="wxState" placeholder="State (optional)" style="flex:1 1 110px;min-width:0"><button type="button" class="gray" id="wxLookup">Look up</button></div>
+<div id="wxFound" class="rcHint"></div>
+<div class="rcRow"><button type="button" id="wxUse" style="display:none">Use this location</button><button type="button" class="gray" id="wxReset">Reset to agency city</button></div>
+<div class="rcSec">Air quality</div>
+<div class="rcRow"><label for="wxSrc" style="min-width:60px">Source</label><select id="wxSrc" style="min-width:260px"><option value="openmeteo">Open-Meteo (no key, modeled)</option><option value="airnow">AirNow (EPA monitors, free key)</option></select></div>
+<div id="wxKeyRow" style="display:none;margin-top:10px">
+<label for="wxKey" style="display:block;margin:0 0 4px">AirNow API key <span id="wxHint" class="rcHint"></span></label>
+<input type="password" id="wxKey" placeholder="Paste key (saved on the server, never shown again)" autocomplete="off">
+<div class="rcHint">Free key: <a href="https://docs.airnowapi.org/account/request/" target="_blank" rel="noopener">docs.airnowapi.org/account/request</a>. If AirNow has no reading, the board falls back to Open-Meteo.</div>
+<div class="rcRow" style="margin:8px 0"><button type="button" class="gray" id="wxTest">Test key</button><button type="button" class="gray" id="wxClear">Remove key</button></div>
+</div>
+<div id="wxMsg" class="rcHint"></div>
+<div class="rcSec">Weather alerts</div>
+<div class="rcRow"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="wxAlerts"> Show National Weather Service alerts (US only)</label></div>
+<div class="rcRow" style="margin-top:16px"><button type="button" id="wxSave">Save</button><button type="button" class="gray" id="wxRefresh">Refresh now</button></div>
+<div id="wxStatus" class="rcHint"></div>
+</div>
+<script>
+(function(){
+var cur=null,found=null;
+function $(i){return document.getElementById(i);}
+function api(m,u,b){var t=(typeof getToken==='function')?getToken():'';return fetch(u,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json();});}
+function msg(t,bad){var m=$('wxMsg');if(!m)return;m.textContent=t||'';m.style.color=bad?'#c0392b':'';}
+function fmt(s){try{return s?new Date(s).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never';}catch(e){return 'never';}}
+function render(v){
+  if(!v||v.error){msg((v&&v.error)||'Error',true);return;}
+  cur=v;
+  $('wxLoc').textContent=v.label?('Using '+v.label+' ('+Number(v.lat).toFixed(2)+', '+Number(v.lon).toFixed(2)+')'+(v.manual?' - set here':' - from agency city')):'No location yet. Look up your city below.';
+  $('wxSrc').value=v.aqSource;
+  $('wxKeyRow').style.display=v.aqSource==='airnow'?'':'none';
+  $('wxHint').textContent=v.hasKey?'(saved '+v.keyHint+')':'(none saved)';
+  $('wxAlerts').checked=v.alerts!==false;
+  $('wxReset').style.display=v.manual?'':'none';
+  if(v.aqMsg)msg((v.aqOk===false?'AirNow: ':'')+v.aqMsg,v.aqOk===false);
+  $('wxStatus').textContent='Last sync: weather '+fmt(v.lastWeatherSync)+' / air quality '+fmt(v.lastAqiSync)+' / alerts '+fmt(v.lastNwsSync);
+}
+function load(){return api('GET','/api/weather-cfg').then(render).catch(function(){});}
+function reload(){if(typeof window.loadData==='function')window.loadData();}
+function bind(){
+  if(!$('wxSave'))return;
+  $('wxSrc').onchange=function(){$('wxKeyRow').style.display=$('wxSrc').value==='airnow'?'':'none';};
+  $('wxLookup').onclick=function(){var c=$('wxCity').value.trim();if(!c){$('wxFound').textContent='Enter a city first.';return;}$('wxFound').textContent='Looking up...';api('POST','/api/weather-cfg/lookup',{city:c,state:$('wxState').value}).then(function(r){if(!r.ok){found=null;$('wxUse').style.display='none';$('wxFound').textContent=r.msg||r.error||'No match found';return;}found=r;$('wxFound').textContent='Found: '+r.label+' ('+r.lat.toFixed(2)+', '+r.lon.toFixed(2)+')';$('wxUse').style.display='';});};
+  $('wxUse').onclick=function(){if(!found)return;api('PUT','/api/weather-cfg',{location:{lat:found.lat,lon:found.lon,label:found.label,timezone:found.timezone}}).then(function(v){render(v);found=null;$('wxUse').style.display='none';$('wxFound').textContent='';msg('Location saved.');reload();});};
+  $('wxReset').onclick=function(){api('PUT','/api/weather-cfg',{clearLocation:true}).then(function(v){render(v);msg('Using agency city.');reload();});};
+  $('wxSave').onclick=function(){msg('Saving...');api('PUT','/api/weather-cfg',{aqSource:$('wxSrc').value,airnowKey:$('wxKey').value,alerts:$('wxAlerts').checked}).then(function(v){$('wxKey').value='';render(v);msg('Saved.');reload();});};
+  $('wxTest').onclick=function(){msg('Testing...');api('PUT','/api/weather-cfg',{airnowKey:$('wxKey').value}).then(function(){$('wxKey').value='';return api('POST','/api/weather-cfg/test-airnow');}).then(function(r){render(r);msg(r.ok?('Key works. Current AQI '+r.aqi):r.msg,!r.ok);});};
+  $('wxClear').onclick=function(){if(!confirm('Remove the saved AirNow key?'))return;api('PUT','/api/weather-cfg',{clearKey:true,aqSource:'openmeteo'}).then(function(v){render(v);msg('Key removed.');reload();});};
+  $('wxRefresh').onclick=function(){msg('Refreshing...');api('POST','/api/refresh-weather').then(function(){return load();}).then(function(){msg('Refreshed.');reload();});};
+}
+window.addEventListener('load',function(){bind();load();});
+})();
+</script>
+<div class="card"><h2>🔑 API Status</h2><div id="apiStatus">Loading...</div><button type="button" class="gray" onclick="loadStatus()" style="margin-top:8px">↻ Check Status</button><p style="font-size:13px;color:#B0C4DE">Roads and weather refresh automatically every 10 minutes.</p></div>
 </div>
 </div></div>
 
