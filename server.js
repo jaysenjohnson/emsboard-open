@@ -881,7 +881,7 @@ app.put('/api/safety-message',auth,canPerm('dispatch.manage'),async(req,res)=>{
 app.delete('/api/safety-message',auth,canPerm('dispatch.manage'),async(req,res)=>{ const _sm={text:'',level:'INFO',updatedBy:req.user.username,updatedAt:new Date().toISOString(),agencyId:agencyOf(req)}; safetyMessagesByAgency[agencyOf(req)]=_sm; if(agencyOf(req)===DEFAULT_AGENCY_ID) safetyMessage=_sm; await saveData(); res.json({ok:true,msg:'Safety message cleared',safetyMessage:_sm}); });
 
 app.get('/api/people',auth,(req,res)=>{ const list=filterAgency(USERS,agencyOf(req)).filter(u=>(u.status||'active')==='active'); res.json({ok:true,users:list.filter(u=>!isHiddenUser(u)).map(u=>publicUser(req.user,u))}); });
-const HIDDEN_USERNAMES=['alstv'];
+const HIDDEN_USERNAMES=['tv'];
 function isHiddenUser(u){ if(!u) return false; if(u.hidden===true) return true; if(u.hidden===false) return false; return HIDDEN_USERNAMES.indexOf(String(u.username||'').toLowerCase())>-1; }
 function byFirstName(a,b){ var f=function(u){return String(u.firstName||u.username||'');}; var l=function(u){return String(u.lastName||'');}; return f(a).localeCompare(f(b),undefined,{sensitivity:'base'})||l(a).localeCompare(l(b),undefined,{sensitivity:'base'}); }
 app.get('/api/users',auth,requirePerm('users.view'),(req,res)=>{

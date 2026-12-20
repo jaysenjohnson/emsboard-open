@@ -112,6 +112,37 @@ Requirements: a current Node.js LTS and PostgreSQL.
 Put a reverse proxy with HTTPS (nginx, Caddy or similar) in front
 of it for anything beyond a local network.
 
+## TV display
+
+The TV page (`/tv.html`) is meant for a wall display. Give it its own
+login so a real person's account is never left signed in on a TV.
+
+1. Sign in as your admin, open Settings and choose Add User. Create an
+   account with username `tv`, role **Viewer** and a strong password.
+   Accounts named `tv` are hidden from crew lists and staffing screens.
+2. On the TV's browser, open `http://your-server:PORT/tv.html` and sign
+   in as `tv`. The page keeps that login for 365 days.
+3. The TV login is limited. It can only read the dashboard, agency and
+   weather alert data. It cannot change anything.
+4. After a year the TV asks for a login again. Sign in again to renew.
+   After you update the app, reload the TV page (F5) to load the new code.
+
+For a TV with no keyboard, an admin can create a ready-made link from
+any computer. Replace the values in capitals:
+
+    TOKEN=$(curl -s -X POST http://SERVER:PORT/api/login \
+      -H 'Content-Type: application/json' \
+      -d '{"username":"ADMIN","password":"PASSWORD"}' \
+      | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+    curl -s -X POST http://SERVER:PORT/api/tv-token \
+      -H "Authorization: Bearer $TOKEN" \
+      -H 'Content-Type: application/json' \
+      -d '{"username":"tv"}'
+
+The reply includes a `url` such as `/tv.html#token=...`. Open
+`http://SERVER:PORT` plus that url on the TV. Treat the link like a
+password, because anyone who has it can view the board.
+
 ## Optional settings
 
 Environment variables, all optional:
