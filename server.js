@@ -103,6 +103,7 @@ let unitStatuses = {};
 let fleetUnits = [];
 let nextFleetUnitId = 1; // { unitName: {status, note, updatedBy, updatedAt} }
 let safetyMessagesByAgency = {};
+let trainingLinksByAgency = {};
 let safetyMessage = JSON.parse(JSON.stringify(DEFAULTS.safetyMessage));
 let events = JSON.parse(JSON.stringify(DEFAULTS.events));
 
@@ -276,7 +277,7 @@ await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_shifts_date ON shifts (date)`
       if(r.rows.length>0 && r.rows[0].data){
         const s=r.rows[0].data;
         if(s.users && s.users.length>=USERS.length){
-          USERS=s.users; USERS.forEach(u=>{ if(!u.agencyId) u.agencyId=DEFAULT_AGENCY_ID; }); [events, shifts, incidents, employees, fleetUnits, ftoRecords, ftoSupervisor, MESSAGES].forEach(arr=>{ (arr||[]).forEach(x=>{ if(!x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); passes=s.passes||passes; if(s.messageConfigByAgency)messageConfigByAgency=s.messageConfigByAgency; if(s.coverageConfigsByAgency)coverageConfigsByAgency=s.coverageConfigsByAgency; if(s.holidayThemes) holidayThemes={...DEFAULTS.holidayThemes, ...s.holidayThemes}; if(s.holidayThemesByAgency) holidayThemesByAgency=s.holidayThemesByAgency; if(!holidayThemesByAgency[DEFAULT_AGENCY_ID]) holidayThemesByAgency[DEFAULT_AGENCY_ID]={...holidayThemes}; weather=s.weather||weather; shifts=s.shifts||shifts; unitStatuses=s.unitStatuses||{}; fleetUnits=s.fleetUnits||[]; nextFleetUnitId=s.nextFleetUnitId||(fleetUnits.reduce((m,u)=>Math.max(m,u.id||0),0)+1); safetyMessage=s.safetyMessage||safetyMessage; safetyMessagesByAgency=s.safetyMessagesByAgency||{}; if(!safetyMessagesByAgency[DEFAULT_AGENCY_ID] && safetyMessage) safetyMessagesByAgency[DEFAULT_AGENCY_ID]=safetyMessage; events=s.events||events;
+          USERS=s.users; USERS.forEach(u=>{ if(!u.agencyId) u.agencyId=DEFAULT_AGENCY_ID; }); [events, shifts, incidents, employees, fleetUnits, ftoRecords, ftoSupervisor, MESSAGES].forEach(arr=>{ (arr||[]).forEach(x=>{ if(!x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); passes=s.passes||passes; if(s.messageConfigByAgency)messageConfigByAgency=s.messageConfigByAgency; if(s.coverageConfigsByAgency)coverageConfigsByAgency=s.coverageConfigsByAgency; if(s.holidayThemes) holidayThemes={...DEFAULTS.holidayThemes, ...s.holidayThemes}; if(s.holidayThemesByAgency) holidayThemesByAgency=s.holidayThemesByAgency; if(!holidayThemesByAgency[DEFAULT_AGENCY_ID]) holidayThemesByAgency[DEFAULT_AGENCY_ID]={...holidayThemes}; weather=s.weather||weather; shifts=s.shifts||shifts; unitStatuses=s.unitStatuses||{}; fleetUnits=s.fleetUnits||[]; nextFleetUnitId=s.nextFleetUnitId||(fleetUnits.reduce((m,u)=>Math.max(m,u.id||0),0)+1); safetyMessage=s.safetyMessage||safetyMessage; safetyMessagesByAgency=s.safetyMessagesByAgency||{}; trainingLinksByAgency=s.trainingLinksByAgency||{}; if(!safetyMessagesByAgency[DEFAULT_AGENCY_ID] && safetyMessage) safetyMessagesByAgency[DEFAULT_AGENCY_ID]=safetyMessage; events=s.events||events;
     if(Array.isArray(s.notifications)) notifications=s.notifications; if(s.userNotificationPrefs) userNotificationPrefs=s.userNotificationPrefs; if(s.notificationRead) notificationRead=s.notificationRead; if(s.notificationDeleted) notificationDeleted=s.notificationDeleted; if(s.nextNotificationId) nextNotificationId=s.nextNotificationId; if(Array.isArray(s.weatherAlerts)) weatherAlerts=s.weatherAlerts; if(s.seenWeatherAlertIds && typeof s.seenWeatherAlertIds==='object' && !Array.isArray(s.seenWeatherAlertIds)) seenWeatherAlertIds=s.seenWeatherAlertIds; if(s.lastNwsSync) lastNwsSync=s.lastNwsSync; if(s.seenCoverageGaps && typeof s.seenCoverageGaps==='object') seenCoverageGaps=s.seenCoverageGaps; if(s.lastCoverageCheck) lastCoverageCheck=s.lastCoverageCheck; if(s.coverageConfig) COVERAGE_CONFIG={...COVERAGE_CONFIG, ...s.coverageConfig}; if(s.coverageConfigs && typeof s.coverageConfigs==='object') coverageConfigsByAgency=s.coverageConfigs; if(Array.isArray(s.messages)) MESSAGES=s.messages; if(Array.isArray(s.profilePosts)) profilePosts=s.profilePosts; if(s.nextProfilePostId) nextProfilePostId=s.nextProfilePostId; if(s.nextMessageId) nextMessageId=s.nextMessageId; if(s.messageConfig) MESSAGE_CONFIG={...MESSAGE_CONFIG, ...s.messageConfig}; if(Array.isArray(s.ftoRecords)) ftoRecords=s.ftoRecords; if(Array.isArray(s.ftoSupervisor)) ftoSupervisor=s.ftoSupervisor; if(s.ftoSupervisorNotes) ftoSupervisorNotes=s.ftoSupervisorNotes; if(Array.isArray(s.ftoSupervisorDeleted)) ftoSupervisorDeleted=s.ftoSupervisorDeleted;
 [shifts, events, incidents, employees, fleetUnits, ftoRecords, ftoSupervisor, MESSAGES, notifications].forEach(arr=>{ (arr||[]).forEach(x=>{ if(x && !x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); Object.keys(unitStatuses||{}).forEach(k=>{ if(unitStatuses[k] && !unitStatuses[k].agencyId) unitStatuses[k].agencyId=DEFAULT_AGENCY_ID; }); if(safetyMessage && !safetyMessage.agencyId) safetyMessage.agencyId=DEFAULT_AGENCY_ID;
           nextUserId=s.nextUserId||nextUserId; nextShiftId=s.nextShiftId||nextShiftId; nextEventId=s.nextEventId||nextEventId; employees=s.employees||employees; nextEmployeeId=s.nextEmployeeId||nextEmployeeId;
@@ -287,7 +288,7 @@ await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_shifts_date ON shifts (date)`
           if(s.lastCalSync) lastCalSync=s.lastCalSync;
         }
       } else {
-        await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO NOTHING`,[JSON.stringify({users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,coverageConfigs:coverageConfigsByAgency})]);
+        await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO NOTHING`,[JSON.stringify({users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,coverageConfigs:coverageConfigsByAgency})]);
       }
       await loadUsersFromTable(); await loadFleetPassesFromTable(); await loadNotificationsFromTable(); await loadConfigsFromTable(); await loadSeenGapsFromTable(); await loadFtoFromTable(); await loadMessagingFromTable(); dbReady=true;
     })(); }catch(e){ console.error('[initDB] failed, retrying in 10s:',e.message); setTimeout(initDB,10000); }
@@ -458,7 +459,7 @@ async function _syncIf(name,stateFn,fn){
   if(_errCount===before) _syncSigs[name]=sig;
 }
 async function _saveDataImpl(){ if(!dbReady){ console.warn('[saveData] blocked: DB not loaded yet'); return; }
-  const payload={users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,messages:MESSAGES,nextMessageId,profilePosts,nextProfilePostId,messageConfig:MESSAGE_CONFIG};
+  const payload={users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,messages:MESSAGES,nextMessageId,profilePosts,nextProfilePostId,messageConfig:MESSAGE_CONFIG};
   if(pgPool){ try{ await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data`,[JSON.stringify(payload)]); }catch(e){ console.error('[saveData] pg error', e && e.message); } } await _syncIf('users',()=>[USERS],syncUsersToTable); await _syncIf('fleet',()=>[fleetUnits,nextFleetUnitId,passes],syncFleetPassesToTable); await _syncIf('notif',()=>[nextNotificationId,notificationDeleted,notificationRead,notifications,userNotificationPrefs],syncNotificationsToTable); await _syncIf('configs',()=>[coverageConfigsByAgency,holidayThemesByAgency,safetyMessagesByAgency,messageConfigByAgency,unitStatuses,_CFG_COUNTERS.map(_cfgGet),_CFG_SYNCS.map(_cfgGet)],syncConfigsToTable);
  await _syncIf('gaps',()=>[seenCoverageGaps],syncSeenGapsToTable); await _syncIf('fto',()=>[ftoRecords,ftoSupervisor,ftoSupervisorDeleted,global.ftoSupervisorNotesByAgency],syncFtoToTable); await syncMessagingToTable();
 }
@@ -1186,6 +1187,34 @@ app.delete('/api/shifts/:id',auth,canPerm('dispatch.manage'),async(req,res)=>{
     console.error('[DELETE /api/shifts] ', e && e.message);
     return res.status(500).json({ok:false,msg:'Delete failed: '+(e && e.message)});
   }
+});
+const TRAINING_DEFAULTS=[
+ {name:'\uD83D\uDE91 EMSconnect \u2014 CAPCE / NCCP Refreshers & CE',url:'https://emsconnect.org',note:'info@emsconnect.org \u2022 (509) 960-8603'},
+ {name:'\uD83D\uDCDC NREMT \u2014 Recertification / NCCP',url:'https://www.nremt.org',note:''},
+ {name:'\u2764\uFE0F AHA CPR / eCards',url:'https://cpr.heart.org',note:''}];
+function tlSanitize(b){
+  const name=String(b.name||'').trim().slice(0,80); const url=String(b.url||'').trim().slice(0,300); const note=String(b.note||'').trim().slice(0,120);
+  if(!name) return {err:'Name required'};
+  if(!/^https?:\/\/[^\s]+$/i.test(url)) return {err:'Link must start with http:// or https://'};
+  return {v:{name:name,url:url,note:note}};
+}
+function tlList(aid){ if(!trainingLinksByAgency[aid]) trainingLinksByAgency[aid]=JSON.parse(JSON.stringify(TRAINING_DEFAULTS)); return trainingLinksByAgency[aid]; }
+app.get('/api/training-links',auth,(req,res)=>{ res.json({ok:true,links:trainingLinksByAgency[agencyOf(req)]||TRAINING_DEFAULTS}); });
+app.post('/api/training-links',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const c=tlSanitize(req.body||{}); if(c.err) return res.json({ok:false,msg:c.err});
+  const L=tlList(agencyOf(req)); if(L.length>=20) return res.json({ok:false,msg:'Limit is 20 links'});
+  L.push(c.v); await saveData(); res.json({ok:true});
+});
+app.put('/api/training-links',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const c=tlSanitize(req.body||{}); if(c.err) return res.json({ok:false,msg:c.err});
+  const L=tlList(agencyOf(req)); const i=parseInt(req.query.i,10);
+  if(!(i>=0&&i<L.length)) return res.json({ok:false,msg:'Not found'});
+  L[i]=c.v; await saveData(); res.json({ok:true});
+});
+app.delete('/api/training-links',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const L=tlList(agencyOf(req)); const i=parseInt(req.query.i,10);
+  if(!(i>=0&&i<L.length)) return res.json({ok:false,msg:'Not found'});
+  L.splice(i,1); await saveData(); res.json({ok:true});
 });
 app.post('/api/passes',auth,canPerm('dispatch.manage'),async(req,res)=>{
   const b=req.body||{}; const name=String(b.name||'').trim().slice(0,80);
