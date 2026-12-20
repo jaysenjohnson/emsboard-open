@@ -24,6 +24,32 @@ empty database and create your own admin account.
   bar and seasonal holiday themes
 - **Mobile page**: lightweight view for phones
 
+## Screenshots
+
+**Dashboard: coverage, shifts on now, weather and road conditions**
+
+![Dashboard: coverage, shifts on now, weather and road conditions](docs/screenshots/dashboard.png)
+
+**Dispatch board with live unit status**
+
+![Dispatch board with live unit status](docs/screenshots/dispatch.png)
+
+**Shifts and crew**
+
+![Shifts and crew](docs/screenshots/shifts.png)
+
+**Edit shift with 24-hour time wheels**
+
+![Edit shift with 24-hour time wheels](docs/screenshots/edit-shift.png)
+
+**TV display**
+
+![TV display](docs/screenshots/tv.png)
+
+**Mobile page**
+
+![Mobile page](docs/screenshots/mobile.png)
+
 ## Install
 
 Requirements: a current Node.js LTS and PostgreSQL.
