@@ -308,7 +308,7 @@ async function loadData() {
       return '<div class="item ' + safe(p.status) + '"><b>' + safe(p.name) + '</b> <span class="badge ' + safe(p.status) + '">' + safe(p.status) + '</span><br><small>' + safe(p.description) + '</small><br><small style="color:#B0C4DE">' + safe(p.source) + '</small></div>';
     }).join('');
 
-    if(!(d.passes&&d.passes.length)) el('passes').innerHTML='<div style="color:#7F93AD;font-size:14px;padding:8px 2px">No road conditions set.<br>Add them in Settings.</div>';
+    if(d.roadSite) el('passes').innerHTML+='<div style="color:#B0C4DE;font-size:13px;padding:6px 2px">'+safe(d.roadSite.state)+' road conditions: '+safe(d.roadSite.site)+'</div>'; if(!(d.passes&&d.passes.length)&&!d.roadSite) el('passes').innerHTML='<div style="color:#7F93AD;font-size:14px;padding:8px 2px">No road conditions set.<br>Add them in Settings.</div>';
     // Shifts - SPLIT BY TYPE
     var tvToday = new Date().toLocaleDateString('en-CA', { timeZone: (window.__TZ||'America/Los_Angeles') }); var shifts = (d.shifts || []).filter(function(s){ return !!s.date && (s.date === tvToday || window.shiftCarry(s)); });
     var ambShifts = shifts.filter(function(s) { return !isWheelchair(s); });

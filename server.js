@@ -47,7 +47,6 @@ const DEFAULT_AGENCY_ID = String(process.env.DEFAULT_AGENCY_ID || 'main').toLowe
 if(!/^[a-z0-9_-]{1,40}$/.test(DEFAULT_AGENCY_ID)){ console.error('FATAL: DEFAULT_AGENCY_ID may only use a-z, 0-9, - and _'); process.exit(1); }
 const DEFAULT_AGENCY_NAME = process.env.DEFAULT_AGENCY_NAME || 'My Agency';
 const APP_TZ = process.env.APP_TZ || 'America/Los_Angeles';
-const WSDOT_KEY = process.env.WSDOT_KEY || '';
 const AIRNOW_KEY = process.env.AIRNOW_KEY || '';
 const DATABASE_URL = process.env.DATABASE_URL || '';
 const PORT = process.env.PORT || 10000;
@@ -91,6 +90,7 @@ async function syncUsersToTable(){ if(!pgPool) return; try{ await ensureUsersTab
  }catch(e){ console.error('[users sync]',e&&e.message); } }
 async function loadUsersFromTable(){ if(!pgPool) return; try{ await ensureUsersTable(); const r=await pgPool.query(`SELECT * FROM users ORDER BY id`); if(r.rows.length){ USERS=r.rows.map(row=>{ const u={...(row.extra||{}),id:row.id}; for(const k of Object.keys(USER_COLS)){ const v=row[USER_COLS[k]]; if(v!==null&&v!==undefined) u[k]=v; } if(row.permissions) u.permissions=row.permissions; if(row.privacy) u.privacy=row.privacy; if(!u.agencyId) u.agencyId=DEFAULT_AGENCY_ID; if(!u.employment_status) u.employment_status='active'; return u; }); console.log('[users] loaded '+USERS.length+' from table'); } else { await syncUsersToTable(); console.log('[users] backfilled table from blob: '+USERS.length); } }catch(e){ console.error('[users load]',e&&e.message); } }
 
+let roadApiByAgency = {};
 let passes = JSON.parse(JSON.stringify(DEFAULTS.passes));
 let weather = JSON.parse(JSON.stringify(DEFAULTS.weather));
 let shifts = JSON.parse(JSON.stringify(DEFAULTS.shifts));
@@ -104,6 +104,7 @@ let fleetUnits = [];
 let nextFleetUnitId = 1; // { unitName: {status, note, updatedBy, updatedAt} }
 let safetyMessagesByAgency = {};
 let trainingLinksByAgency = {};
+let roadSiteByAgency = {};
 let safetyMessage = JSON.parse(JSON.stringify(DEFAULTS.safetyMessage));
 let events = JSON.parse(JSON.stringify(DEFAULTS.events));
 
@@ -125,8 +126,6 @@ let dbReady = false;
 
 // Postgres only: data.json is never loaded. DB is source of truth.
 
-// MIGRATION: add Blewett if missing from saved passes
-if(WSDOT_KEY && passes.length && !passes.find(p=>p.name==='Blewett Pass')) passes.push({name:'Blewett Pass',description:'Loading from WSDOT...',status:'CLEAR',source:'WSDOT Auto'});
 
 const _CFG_COUNTERS=['nextUserId','nextShiftId','nextEventId','nextEmployeeId','nextFleetUnitId','nextMessageId','nextNotificationId','nextProfilePostId'];
 const _CFG_SYNCS=['lastWsdotSync','lastWeatherSync','lastAqiSync','lastLookoutSync','lastCalSync','lastNwsSync','lastCoverageCheck'];
@@ -277,7 +276,7 @@ await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_shifts_date ON shifts (date)`
       if(r.rows.length>0 && r.rows[0].data){
         const s=r.rows[0].data;
         if(s.users && s.users.length>=USERS.length){
-          USERS=s.users; USERS.forEach(u=>{ if(!u.agencyId) u.agencyId=DEFAULT_AGENCY_ID; }); [events, shifts, incidents, employees, fleetUnits, ftoRecords, ftoSupervisor, MESSAGES].forEach(arr=>{ (arr||[]).forEach(x=>{ if(!x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); passes=s.passes||passes; if(s.messageConfigByAgency)messageConfigByAgency=s.messageConfigByAgency; if(s.coverageConfigsByAgency)coverageConfigsByAgency=s.coverageConfigsByAgency; if(s.holidayThemes) holidayThemes={...DEFAULTS.holidayThemes, ...s.holidayThemes}; if(s.holidayThemesByAgency) holidayThemesByAgency=s.holidayThemesByAgency; if(!holidayThemesByAgency[DEFAULT_AGENCY_ID]) holidayThemesByAgency[DEFAULT_AGENCY_ID]={...holidayThemes}; weather=s.weather||weather; shifts=s.shifts||shifts; unitStatuses=s.unitStatuses||{}; fleetUnits=s.fleetUnits||[]; nextFleetUnitId=s.nextFleetUnitId||(fleetUnits.reduce((m,u)=>Math.max(m,u.id||0),0)+1); safetyMessage=s.safetyMessage||safetyMessage; safetyMessagesByAgency=s.safetyMessagesByAgency||{}; trainingLinksByAgency=s.trainingLinksByAgency||{}; if(!safetyMessagesByAgency[DEFAULT_AGENCY_ID] && safetyMessage) safetyMessagesByAgency[DEFAULT_AGENCY_ID]=safetyMessage; events=s.events||events;
+          USERS=s.users; USERS.forEach(u=>{ if(!u.agencyId) u.agencyId=DEFAULT_AGENCY_ID; }); [events, shifts, incidents, employees, fleetUnits, ftoRecords, ftoSupervisor, MESSAGES].forEach(arr=>{ (arr||[]).forEach(x=>{ if(!x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); passes=s.passes||passes; if(s.messageConfigByAgency)messageConfigByAgency=s.messageConfigByAgency; if(s.coverageConfigsByAgency)coverageConfigsByAgency=s.coverageConfigsByAgency; if(s.holidayThemes) holidayThemes={...DEFAULTS.holidayThemes, ...s.holidayThemes}; if(s.holidayThemesByAgency) holidayThemesByAgency=s.holidayThemesByAgency; if(!holidayThemesByAgency[DEFAULT_AGENCY_ID]) holidayThemesByAgency[DEFAULT_AGENCY_ID]={...holidayThemes}; weather=s.weather||weather; shifts=s.shifts||shifts; unitStatuses=s.unitStatuses||{}; fleetUnits=s.fleetUnits||[]; nextFleetUnitId=s.nextFleetUnitId||(fleetUnits.reduce((m,u)=>Math.max(m,u.id||0),0)+1); safetyMessage=s.safetyMessage||safetyMessage; safetyMessagesByAgency=s.safetyMessagesByAgency||{}; trainingLinksByAgency=s.trainingLinksByAgency||{}; roadSiteByAgency=s.roadSiteByAgency||{}; roadApiByAgency=s.roadApiByAgency||{}; if(!safetyMessagesByAgency[DEFAULT_AGENCY_ID] && safetyMessage) safetyMessagesByAgency[DEFAULT_AGENCY_ID]=safetyMessage; events=s.events||events;
     if(Array.isArray(s.notifications)) notifications=s.notifications; if(s.userNotificationPrefs) userNotificationPrefs=s.userNotificationPrefs; if(s.notificationRead) notificationRead=s.notificationRead; if(s.notificationDeleted) notificationDeleted=s.notificationDeleted; if(s.nextNotificationId) nextNotificationId=s.nextNotificationId; if(Array.isArray(s.weatherAlerts)) weatherAlerts=s.weatherAlerts; if(s.seenWeatherAlertIds && typeof s.seenWeatherAlertIds==='object' && !Array.isArray(s.seenWeatherAlertIds)) seenWeatherAlertIds=s.seenWeatherAlertIds; if(s.lastNwsSync) lastNwsSync=s.lastNwsSync; if(s.seenCoverageGaps && typeof s.seenCoverageGaps==='object') seenCoverageGaps=s.seenCoverageGaps; if(s.lastCoverageCheck) lastCoverageCheck=s.lastCoverageCheck; if(s.coverageConfig) COVERAGE_CONFIG={...COVERAGE_CONFIG, ...s.coverageConfig}; if(s.coverageConfigs && typeof s.coverageConfigs==='object') coverageConfigsByAgency=s.coverageConfigs; if(Array.isArray(s.messages)) MESSAGES=s.messages; if(Array.isArray(s.profilePosts)) profilePosts=s.profilePosts; if(s.nextProfilePostId) nextProfilePostId=s.nextProfilePostId; if(s.nextMessageId) nextMessageId=s.nextMessageId; if(s.messageConfig) MESSAGE_CONFIG={...MESSAGE_CONFIG, ...s.messageConfig}; if(Array.isArray(s.ftoRecords)) ftoRecords=s.ftoRecords; if(Array.isArray(s.ftoSupervisor)) ftoSupervisor=s.ftoSupervisor; if(s.ftoSupervisorNotes) ftoSupervisorNotes=s.ftoSupervisorNotes; if(Array.isArray(s.ftoSupervisorDeleted)) ftoSupervisorDeleted=s.ftoSupervisorDeleted;
 [shifts, events, incidents, employees, fleetUnits, ftoRecords, ftoSupervisor, MESSAGES, notifications].forEach(arr=>{ (arr||[]).forEach(x=>{ if(x && !x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); Object.keys(unitStatuses||{}).forEach(k=>{ if(unitStatuses[k] && !unitStatuses[k].agencyId) unitStatuses[k].agencyId=DEFAULT_AGENCY_ID; }); if(safetyMessage && !safetyMessage.agencyId) safetyMessage.agencyId=DEFAULT_AGENCY_ID;
           nextUserId=s.nextUserId||nextUserId; nextShiftId=s.nextShiftId||nextShiftId; nextEventId=s.nextEventId||nextEventId; employees=s.employees||employees; nextEmployeeId=s.nextEmployeeId||nextEmployeeId;
@@ -288,7 +287,7 @@ await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_shifts_date ON shifts (date)`
           if(s.lastCalSync) lastCalSync=s.lastCalSync;
         }
       } else {
-        await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO NOTHING`,[JSON.stringify({users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,coverageConfigs:coverageConfigsByAgency})]);
+        await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO NOTHING`,[JSON.stringify({users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,roadSiteByAgency,roadApiByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,coverageConfigs:coverageConfigsByAgency})]);
       }
       await loadUsersFromTable(); await loadFleetPassesFromTable(); await loadNotificationsFromTable(); await loadConfigsFromTable(); await loadSeenGapsFromTable(); await loadFtoFromTable(); await loadMessagingFromTable(); dbReady=true;
     })(); }catch(e){ console.error('[initDB] failed, retrying in 10s:',e.message); setTimeout(initDB,10000); }
@@ -459,7 +458,7 @@ async function _syncIf(name,stateFn,fn){
   if(_errCount===before) _syncSigs[name]=sig;
 }
 async function _saveDataImpl(){ if(!dbReady){ console.warn('[saveData] blocked: DB not loaded yet'); return; }
-  const payload={users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,messages:MESSAGES,nextMessageId,profilePosts,nextProfilePostId,messageConfig:MESSAGE_CONFIG};
+  const payload={users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,roadSiteByAgency,roadApiByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,ftoRecords,ftoSupervisor,ftoSupervisorNotes,ftoSupervisorDeleted,nextUserId,nextShiftId,nextEventId,employees,nextEmployeeId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,messages:MESSAGES,nextMessageId,profilePosts,nextProfilePostId,messageConfig:MESSAGE_CONFIG};
   if(pgPool){ try{ await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data`,[JSON.stringify(payload)]); }catch(e){ console.error('[saveData] pg error', e && e.message); } } await _syncIf('users',()=>[USERS],syncUsersToTable); await _syncIf('fleet',()=>[fleetUnits,nextFleetUnitId,passes],syncFleetPassesToTable); await _syncIf('notif',()=>[nextNotificationId,notificationDeleted,notificationRead,notifications,userNotificationPrefs],syncNotificationsToTable); await _syncIf('configs',()=>[coverageConfigsByAgency,holidayThemesByAgency,safetyMessagesByAgency,messageConfigByAgency,unitStatuses,_CFG_COUNTERS.map(_cfgGet),_CFG_SYNCS.map(_cfgGet)],syncConfigsToTable);
  await _syncIf('gaps',()=>[seenCoverageGaps],syncSeenGapsToTable); await _syncIf('fto',()=>[ftoRecords,ftoSupervisor,ftoSupervisorDeleted,global.ftoSupervisorNotesByAgency],syncFtoToTable); await syncMessagingToTable();
 }
@@ -499,57 +498,134 @@ app.get('/api/health', (req,res)=>res.json({
   lastCalSync
 }));
 
-async function syncLookout(){
-  const attemptAt = new Date().toISOString();
-  try{
-    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=47.453&longitude=-115.68&current=temperature_2m,weather_code,wind_speed_10m,precipitation&temperature_unit=fahrenheit&timezone=America%2FLos_Angeles');
-    const d = await r.json(); if(!d.current){ lastLookoutSync = attemptAt; await saveData(); return false; }
-    const temp = Math.round(d.current.temperature_2m); const code = d.current.weather_code; const wind = Math.round(d.current.wind_speed_10m||0); const precip = d.current.precipitation||0;
-    const map = {0:'Clear',1:'Mostly Clear',2:'Partly Cloudy',3:'Overcast',45:'Fog',48:'Fog',51:'Light Drizzle',53:'Drizzle',55:'Drizzle',61:'Light Rain',63:'Rain',65:'Heavy Rain',71:'Light Snow',73:'Snow',75:'Heavy Snow',80:'Light Rain',81:'Rain',82:'Heavy Rain',95:'Thunderstorm'};
-    const cond = map[code] || 'Partly Cloudy'; let status='CLEAR';
-    if(code===75||code===65||code===82) status='CAUTION';
-    else if(code===73||code===71||code===63) status='CAUTION';
-    else if(temp<=32&&(code===71||code===73||code===75||code===51||code===53)) status='FREEZE RISK';
-    else if(temp<=32&&precip>0) status='FREEZE RISK';
-    else if(code===45||code===48) status='CAUTION';
-    const it=passes.find(p=>p.name==='Lookout Pass');
-    if(it){ it.description=`${temp}°F • ${cond} • Wind ${wind} mph • I-90 ID/MT`; it.status=status; it.source=`Lookout Auto ${agencyTime()}`; }
-    lastLookoutSync = attemptAt; await saveData(); return true;
-  }catch(e){ lastLookoutSync = attemptAt; await saveData(); return false; }
+// ===== Live road feed (per-agency state API; keys saved in Settings, never in code) =====
+const ROAD_API={
+  WA:{name:'WSDOT',signup:'https://wsdot.wa.gov/traffic/api/',kind:'wsdot'},
+  ID:{name:'Idaho 511',signup:'https://511.idaho.gov/developers/doc',kind:'511',host:'https://511.idaho.gov',paths:['/api/v3/get/winterroads','/api/v2/get/winterroads']},
+  UT:{name:'UDOT Traffic',signup:'https://www.udottraffic.utah.gov/developers/doc',kind:'511',host:'https://www.udottraffic.utah.gov',paths:['/api/v2/get/winterroads','/api/v2/get/roadconditions']},
+  WI:{name:'Wisconsin 511',signup:'https://511wi.gov/developers/doc',kind:'511',host:'https://511wi.gov',paths:['/api/v2/get/winterroads','/api/v2/get/roadconditions']},
+  AK:{name:'Alaska 511',signup:'https://511.alaska.gov/developers/doc',kind:'511',host:'https://511.alaska.gov',paths:['/api/v2/get/roadconditions','/api/v2/get/winterroads']},
+  OR:{name:'ODOT TripCheck',signup:'https://apiportal.odot.state.or.us',kind:'tripcheck',host:'https://api.odot.state.or.us',paths:['/tripcheck/Rweather/Reports']}
+};
+const roadCand={};
+function roadApiFor(aid){ return roadApiByAgency[String(aid)]||{}; }
+function roadApiSet(aid,patch){ const k=String(aid); roadApiByAgency[k]=Object.assign({},roadApiByAgency[k]||{},patch); return roadApiByAgency[k]; }
+function isAutoRoad(p){ return /^[A-Z]{2} API /.test(String((p&&p.source)||'')); }
+function roadUrlOk(u){
+  try{ const x=new URL(u); const local=process.env.ROAD_API_ALLOW_LOCAL==='1';
+    if(x.protocol!=='https:' && !(local && x.protocol==='http:')) return false;
+    if(local) return true;
+    const h=x.hostname.toLowerCase();
+    if(h==='localhost'||h.endsWith('.local')||h.endsWith('.internal')||/^[0-9.]+$/.test(h)||h.indexOf(':')>=0) return false;
+    return true;
+  }catch(e){ return false; }
 }
-
-async function syncWsdot(){
-  if(!WSDOT_KEY){ if(passes.find(p=>p.name==='Lookout Pass')) await syncLookout(); return {ok:false,msg:'WSDOT_KEY missing'}; }
-  const urls=[`https://wsdot.wa.gov/traffic/api/MountainPassConditions/MountainPassConditionsREST.svc/GetMountainPassConditionsAsJson?AccessCode=${WSDOT_KEY}`,`https://wsdot.com/traffic/api/MountainPassConditions/MountainPassConditionsREST.svc/GetMountainPassConditionsAsJson?AccessCode=${WSDOT_KEY}`];
-  for(const url of urls){
-    try{
-      const r=await fetch(url,{headers:{Accept:'application/json'}}); const t=await r.text();
-      if(t.trim().startsWith('<')) continue;
-      const data=JSON.parse(t); if(!Array.isArray(data)||!data.length) continue;
-      let upd=0;
-      const MAP={'Snoqualmie Pass':['snoqualmie'],'Stevens Pass':['stevens'],'White Pass':['white'],'Sherman Pass':['sherman'],'Manastash Ridge':['manastash','manashtash'],'Blewett Pass':['blewett']};
-      for(const [ourName,kw] of Object.entries(MAP)){
-        const found=data.find(p=>{ const nm=safeStr(p.MountainPassName||p.PassName||p.Name||'').toLowerCase(); return kw.some(k=>nm.includes(k)); });
-        if(found){
-          const temp=found.TemperatureInFahrenheit??found.Temperature??'';
-          const cond=safeStr(found.RoadCondition||found.WeatherCondition||found.Condition||'Bare and dry');
-          const restr=safeStr(found.RestrictionOne||found.TravelRestriction||'');
-          const full=restr?`${cond} • ${restr}`:cond;
-          let st='CLEAR';
-          if(/closed/i.test(cond)||/closed/i.test(restr)) st='CLOSED';
-          else if(/ice|frost|freeze|compact snow/i.test(cond)) st='FREEZE RISK';
-          else if(/snow|traction|chains/i.test(cond)||/traction|chains/i.test(restr)) st='CAUTION';
-          let it=passes.find(p=>p.name===ourName); if(!it){ it={name:ourName,description:'Loading from WSDOT...',status:'CLEAR',source:'WSDOT Auto'}; passes.push(it); }
-          if(it){ it.description=temp?`${safeStr(temp)}°F • ${full}`:full; it.status=st; it.source=`WSDOT Auto ${agencyTime()}`; }
-          upd++;
-        }
-      }
-      if(await syncLookout()) upd++;
-      lastWsdotSync=new Date().toISOString(); await saveData();
-      return {ok:true,msg:`Updated ${upd} passes`,count:upd};
-    }catch(e){}
+function roadStatus(t){
+  t=String(t||'').toLowerCase();
+  if(/closed|impassable|no travel|not advised|prohibited/.test(t)) return 'CLOSED';
+  if(/ice|icy|frost|freez|black/.test(t)) return 'FREEZE';
+  if(/snow|slush|slick|packed|chain|traction|caution|drift|blowing|poor|hazard|advisory|reduced/.test(t)) return 'CAUTION';
+  return 'CLEAR';
+}
+function roadFirstArray(d,depth){
+  if(Array.isArray(d)) return d;
+  if(d && typeof d==='object' && depth<3){ for(const k of Object.keys(d)){ const r=roadFirstArray(d[k],depth+1); if(r) return r; } }
+  return null;
+}
+function roadKeys(o){ const m={}; for(const k of Object.keys(o||{})) m[k.toLowerCase().replace(/[^a-z0-9]/g,'')]=o[k]; return m; }
+function roadPick(m,names){ for(const n of names){ const v=m[n]; if(v!=null && v!=='' && typeof v!=='object') return String(v).trim(); } return ''; }
+function roadText(v){ if(v==null) return ''; if(typeof v==='object') return String(v.RestrictionText||''); return String(v); }
+function roadNorm(kind,rec){
+  const m=roadKeys(rec);
+  if(kind==='wsdot'){
+    const name=roadPick(m,['mountainpassname','passname','name']); if(!name) return null;
+    const temp=roadPick(m,['temperatureinfahrenheit','temperature']);
+    const cond=roadPick(m,['roadcondition','weathercondition','condition']);
+    const restr=[roadText(m.restrictionone),roadText(m.restrictiontwo)].filter(Boolean).join(' / ');
+    return {id:roadPick(m,['mountainpassid','id'])||name,name:name,description:(temp?temp+'°F • ':'')+(cond||'No report')+(restr?' • '+restr:''),status:roadStatus(cond+' '+restr)};
   }
-  await syncLookout(); await saveData(); return {ok:false,msg:'WSDOT failed'};
+  const loc=roadPick(m,['locationdescription','name','passname','title','location']);
+  const way=roadPick(m,['roadwayname','highway']);
+  let name=loc||way; if(loc && way && loc.indexOf(way)<0) name=way+' – '+loc;
+  if(!name) return null;
+  const st=roadPick(m,['overallstatus','status','roadcondition','condition','overallcondition']);
+  const wx=roadPick(m,['weatherconditions','weathercondition']);
+  const sp=roadPick(m,['specialconditions','restrictions']);
+  const parts=[st,wx,sp].filter(Boolean);
+  return {id:roadPick(m,['id','roadid','reportid'])||name,name:name,description:parts.join(' • ')||'No details',status:roadStatus(st?(st+' '+sp):(wx+' '+sp))};
+}
+async function roadFetch(aid){
+  const cfg=roadApiFor(aid), site=roadSiteFor(aid), code=(site&&site.code)||'', A=ROAD_API[code];
+  if(!A) return {ok:false,msg:'No live feed for this state yet'};
+  if(!cfg.key) return {ok:false,msg:'No API key saved'};
+  const key=cfg.key, urls=[], headers={Accept:'application/json'};
+  if(A.kind==='tripcheck') headers['Ocp-Apim-Subscription-Key']=key;
+  if(cfg.endpoint){
+    let u=cfg.endpoint;
+    if(/\{KEY\}/.test(u)) u=u.replace(/\{KEY\}/g,encodeURIComponent(key));
+    else if(A.kind!=='tripcheck') u+=(u.indexOf('?')>=0?'&':'?')+(A.kind==='wsdot'?'AccessCode=':'key=')+encodeURIComponent(key);
+    urls.push(u);
+  }else if(A.kind==='wsdot'){
+    ['https://wsdot.wa.gov','https://wsdot.com'].forEach(h=>urls.push(h+'/traffic/api/MountainPassConditions/MountainPassConditionsREST.svc/GetMountainPassConditionsAsJson?AccessCode='+encodeURIComponent(key)));
+  }else if(A.kind==='tripcheck'){
+    A.paths.forEach(p=>urls.push(A.host+p));
+  }else{
+    A.paths.forEach(p=>urls.push(A.host+p+'?key='+encodeURIComponent(key)+'&format=json'));
+  }
+  let last='No response';
+  for(const u of urls){
+    try{
+      if(!roadUrlOk(u)){ last='Endpoint not allowed'; continue; }
+      const r=await fetch(u,{headers:headers,signal:AbortSignal.timeout(15000)});
+      const t=await r.text();
+      if(r.status===401||r.status===403){ last='Key rejected (HTTP '+r.status+')'; continue; }
+      if(!r.ok){ last='HTTP '+r.status; continue; }
+      if(t.trim().charAt(0)==='<'){ last='Feed returned a web page or XML, not JSON'; continue; }
+      const arr=roadFirstArray(JSON.parse(t),0);
+      if(!arr||!arr.length){ last='Feed returned no records'; continue; }
+      const seen={}, items=[];
+      for(const rec of arr.slice(0,2000)){ const it=roadNorm(A.kind,rec); if(it && !seen[it.id]){ seen[it.id]=1; items.push(it); } }
+      if(!items.length){ last='Could not read any roads from the feed'; continue; }
+      return {ok:true,items:items,msg:'OK - '+items.length+' roads/passes from '+A.name};
+    }catch(e){ last=String((e&&e.message)||e).split(key).join('***').slice(0,160); }
+  }
+  return {ok:false,msg:last};
+}
+async function syncRoadsFor(aid,doSave){
+  const A=String(aid), cfg=roadApiFor(aid), mine=p=>String(p.agencyId||DEFAULT_AGENCY_ID)===A;
+  const r=await roadFetch(aid);
+  const stamp=new Date().toISOString();
+  if(!r.ok){
+    if(!cfg.key) passes=passes.filter(p=>!(mine(p)&&isAutoRoad(p)));
+    roadApiSet(aid,{lastOk:false,lastMsg:r.msg,lastAt:stamp});
+    if(doSave) await saveData();
+    return {ok:false,msg:r.msg,count:0};
+  }
+  roadCand[A]=r.items;
+  const code=(roadSiteFor(aid)||{}).code||'';
+  const sel=new Set(cfg.selected||[]);
+  passes=passes.filter(p=>!(mine(p)&&isAutoRoad(p)));
+  const taken=new Set(passes.filter(mine).map(p=>p.name));
+  let n=0;
+  for(const it of r.items){
+    if(!sel.has(String(it.id))) continue;
+    let nm=it.name; if(taken.has(nm)) nm=it.name+' ('+it.id+')'; if(taken.has(nm)) continue;
+    taken.add(nm);
+    passes.push({name:nm,description:it.description,status:it.status,source:code+' API '+agencyTime(),agencyId:A});
+    n++;
+  }
+  roadApiSet(aid,{lastOk:true,lastMsg:'Updated '+n+' of '+r.items.length+' available',lastAt:stamp});
+  lastWsdotSync=stamp;
+  if(doSave) await saveData();
+  return {ok:true,msg:'Updated '+n+' roads/passes',count:n};
+}
+async function syncRoads(){
+  const ids=Object.keys(roadApiByAgency).filter(k=>roadApiByAgency[k]&&roadApiByAgency[k].key);
+  if(!ids.length) return {ok:false,msg:'No road feed configured'};
+  let ok=true,n=0,msgs=[];
+  for(const aid of ids){ const r=await syncRoadsFor(aid,false); if(!r.ok) ok=false; n+=r.count||0; if(!r.ok) msgs.push(aid+': '+r.msg); }
+  await saveData();
+  return {ok:ok,msg:ok?('Updated '+n+' roads/passes'):msgs.join('; '),count:n};
 }
 
 async function geocodeCity(name,state){
@@ -804,12 +880,12 @@ function getSafetyFor(aid){ try{ if(typeof safetyMessagesByAgency!=='undefined' 
 function filterUnitStatuses(aid){ const out={}; Object.keys(unitStatuses||{}).forEach(k=>{ const v=unitStatuses[k]; if(!v || !v.agencyId || v.agencyId===aid) out[k]=v; }); return out; }
 app.post('/api/tv-token',auth,requireAgencyAdmin,(req,res)=>{ try{ const u=USERS.find(x=>String(x.username||'').toLowerCase()===String((req.body||{}).username||'').trim().toLowerCase()); if(!u||u.status==='inactive') return res.json({ok:false,msg:'User not found or inactive'}); if(req.user.role!=='admin' && (u.agencyId||DEFAULT_AGENCY_ID)!==(req.user.agencyId||DEFAULT_AGENCY_ID)) return res.json({ok:false,msg:'User is in a different agency'}); if(u.role==='admin'||u.role==='agency_admin') return res.json({ok:false,msg:'Use a non-admin user for a TV token'}); const token=jwt.sign({id:u.id,username:u.username,role:u.role,tv:true},JWT_SECRET,{expiresIn:'365d'}); res.json({ok:true,token,url:'/tv.html#token='+token,expires:'365 days'}); }catch(e){ res.json({ok:false,msg:e.message}); } });
 app.get('/api/dashboard',auth,async(req,res)=>{
-  const cleanPasses=passes.map(p=>({name:safeStr(p.name,''),description:safeStr(p.description,''),status:safeStr(p.status,'CLEAR'),source:safeStr(p.source,'')}));
+  const cleanPasses=passes.filter(p=>String(p.agencyId||DEFAULT_AGENCY_ID)===String(agencyOf(req))).map(p=>({name:safeStr(p.name,''),description:safeStr(p.description,''),status:safeStr(p.status,'CLEAR'),source:safeStr(p.source,'')}));
   const _aid=agencyOf(req); let _myShifts=[]; try{ const _r=await pgPool.query('SELECT * FROM shifts WHERE agency=$1 ORDER BY date, time',[String(_aid)]); _myShifts=_r.rows.map(pgShiftToJson); }catch(e){ _myShifts=filterAgency(shifts,_aid); } let _myEvents=[];
-    try{ _myEvents=await pgGetEvents(_aid); }catch(e){ _myEvents=filterAgency(events,_aid); } const _myFleet=filterAgency(fleetUnits,_aid); res.json({ok:true,user:req.user,passes:cleanPasses,weather:(weatherByAgency[_aid]||weather),shifts:_myShifts,safetyMessage:getSafetyFor(_aid),events:_myEvents,unitStatuses:filterUnitStatuses(_aid),fleetUnits:_myFleet,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});
+    try{ _myEvents=await pgGetEvents(_aid); }catch(e){ _myEvents=filterAgency(events,_aid); } const _myFleet=filterAgency(fleetUnits,_aid); res.json({ok:true,user:req.user,passes:cleanPasses,roadSite:roadSiteFor(_aid),weather:(weatherByAgency[_aid]||weather),shifts:_myShifts,safetyMessage:getSafetyFor(_aid),events:_myEvents,unitStatuses:filterUnitStatuses(_aid),fleetUnits:_myFleet,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});
 });
 
-app.get('/api/status',auth,async(req,res)=>{ let _sc=0; try{ const _r=await pgPool.query('SELECT COUNT(*) c FROM shifts WHERE agency=$1',[String(agencyOf(req))]); _sc=+_r.rows[0].c; }catch(e){ _sc=filterAgency(shifts,agencyOf(req)).length; } res.json({ok:true,wsdot:!!WSDOT_KEY,airnow:!!AIRNOW_KEY,jwt:!!process.env.JWT_SECRET,db:!!pgPool,dbReady,users:filterAgency(USERS,agencyOf(req)).length,shifts:_sc,passes:passes.length,events:filterAgency(events,agencyOf(req)).length,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});});
+app.get('/api/status',auth,async(req,res)=>{ let _sc=0; try{ const _r=await pgPool.query('SELECT COUNT(*) c FROM shifts WHERE agency=$1',[String(agencyOf(req))]); _sc=+_r.rows[0].c; }catch(e){ _sc=filterAgency(shifts,agencyOf(req)).length; } res.json({ok:true,roads:!!(roadApiFor(agencyOf(req)).key),airnow:!!AIRNOW_KEY,jwt:!!process.env.JWT_SECRET,db:!!pgPool,dbReady,users:filterAgency(USERS,agencyOf(req)).length,shifts:_sc,passes:passes.length,events:filterAgency(events,agencyOf(req)).length,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});});
 
 app.get('/api/events',auth,async(req,res)=>res.json({ok:true,events:await pgGetEvents(agencyOf(req)), lastCalSync, lastCalSyncMsg}));
 app.post('/api/events',auth,canPerm('events.manage'),async(req,res)=>{
@@ -1216,6 +1292,65 @@ app.delete('/api/training-links',auth,canPerm('dispatch.manage'),async(req,res)=
   if(!(i>=0&&i<L.length)) return res.json({ok:false,msg:'Not found'});
   L.splice(i,1); await saveData(); res.json({ok:true});
 });
+const ROAD_SITES={
+AL:['Alabama','ALGO Traffic','https://algotraffic.com'],
+AK:['Alaska','Alaska 511','https://511.alaska.gov'],
+AZ:['Arizona','AZ511','https://az511.gov'],
+AR:['Arkansas','IDriveArkansas','https://idrivearkansas.com'],
+CA:['California','Caltrans QuickMap','https://quickmap.dot.ca.gov'],
+CO:['Colorado','COtrip','https://cotrip.org'],
+CT:['Connecticut','CTroads','https://ctroads.org'],
+DE:['Delaware','DelDOT','https://deldot.gov/Traffic/'],
+FL:['Florida','FL511','https://fl511.com'],
+GA:['Georgia','511GA','https://511ga.org'],
+HI:['Hawaii','Hawaii DOT Highways','https://hidot.hawaii.gov/highways/'],
+ID:['Idaho','Idaho 511','https://511.idaho.gov'],
+IL:['Illinois','Getting Around Illinois','https://gettingaroundillinois.com'],
+IN:['Indiana','INDOT TrafficWise','https://511in.org'],
+IA:['Iowa','Iowa 511','https://511ia.org'],
+KS:['Kansas','KanDrive','https://kandrive.gov'],
+KY:['Kentucky','GoKY','https://goky.ky.gov'],
+LA:['Louisiana','511LA','https://511la.org'],
+ME:['Maine','New England 511','https://newengland511.org'],
+MD:['Maryland','CHART','https://chart.maryland.gov'],
+MA:['Massachusetts','Mass511','https://mass511.com'],
+MI:['Michigan','MiDrive','https://mdotjboss.state.mi.us/MiDrive/'],
+MN:['Minnesota','511MN','https://511mn.org'],
+MS:['Mississippi','MDOT Traffic','https://mdottraffic.com'],
+MO:['Missouri','MoDOT Traveler Information','https://traveler.modot.org'],
+MT:['Montana','511MT','https://511mt.net'],
+NE:['Nebraska','Nebraska 511','https://511.nebraska.gov'],
+NV:['Nevada','Nevada Roads','https://nvroads.com'],
+NH:['New Hampshire','New England 511','https://newengland511.org'],
+NJ:['New Jersey','511NJ','https://511nj.org'],
+NM:['New Mexico','NMRoads','https://nmroads.com'],
+NY:['New York','511NY','https://511ny.org'],
+NC:['North Carolina','DriveNC','https://drivenc.gov'],
+ND:['North Dakota','ND Travel Information','https://travel.dot.nd.gov'],
+OH:['Ohio','OHGO','https://ohgo.com'],
+OK:['Oklahoma','OK Traffic','https://oktraffic.org'],
+OR:['Oregon','TripCheck','https://tripcheck.com'],
+PA:['Pennsylvania','511PA','https://511pa.com'],
+RI:['Rhode Island','RIDOT Travel','https://www.dot.ri.gov/travel/'],
+SC:['South Carolina','511SC','https://511sc.org'],
+SD:['South Dakota','SD511','https://sd511.org'],
+TN:['Tennessee','TDOT SmartWay','https://smartway.tn.gov'],
+TX:['Texas','DriveTexas','https://drivetexas.org'],
+UT:['Utah','UDOT Traffic','https://udottraffic.utah.gov'],
+VT:['Vermont','New England 511','https://newengland511.org'],
+VA:['Virginia','511 Virginia','https://511virginia.org'],
+WA:['Washington','WSDOT','https://wsdot.com/travel/real-time/mountainpasses'],
+WV:['West Virginia','WV511','https://wv511.org'],
+WI:['Wisconsin','511 Wisconsin','https://511wi.gov'],
+WY:['Wyoming','WYDOT Travel Information','https://wyoroad.info']};
+function roadSiteFor(aid){ const c=roadSiteByAgency[aid]; const x=c&&ROAD_SITES[c]; return x?{state:x[0],site:x[1],url:x[2],code:c}:null; }
+app.get('/api/road-info',auth,(req,res)=>{ res.json({ok:true,selected:roadSiteByAgency[agencyOf(req)]||'',states:Object.keys(ROAD_SITES).map(k=>({code:k,state:ROAD_SITES[k][0],site:ROAD_SITES[k][1]}))}); });
+app.put('/api/road-info',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const c=String((req.body||{}).state||'').toUpperCase();
+  if(c && !ROAD_SITES[c]) return res.json({ok:false,msg:'Unknown state'});
+  if(c) roadSiteByAgency[agencyOf(req)]=c; else delete roadSiteByAgency[agencyOf(req)];
+  await saveData(); res.json({ok:true});
+});
 app.post('/api/passes',auth,canPerm('dispatch.manage'),async(req,res)=>{
   const b=req.body||{}; const name=String(b.name||'').trim().slice(0,80);
   if(!name) return res.json({ok:false,msg:'Name required'});
@@ -1235,9 +1370,36 @@ app.delete('/api/passes',auth,canPerm('dispatch.manage'),async(req,res)=>{
   await saveData(); await syncFleetPassesToTable();
   res.json({ok:true});
 });
-app.post('/api/refresh-passes',auth,canPerm('dispatch.manage'),async(req,res)=>{ const r=await syncWsdot(); res.json(r); });
+function roadApiView(aid){
+  const cfg=roadApiFor(aid), site=roadSiteFor(aid)||{}, code=site.code||'', A=ROAD_API[code]||null;
+  const k=String(cfg.key||'');
+  return {state:code,stateName:site.state||'',supported:!!A,feed:A?A.name:'',signup:A?A.signup:'',hasKey:!!k,keyHint:k.length>=12?('••••'+k.slice(-4)):(k?'••••':''),endpoint:cfg.endpoint||'',selected:cfg.selected||[],lastOk:cfg.lastOk===undefined?null:cfg.lastOk,lastMsg:cfg.lastMsg||'',lastAt:cfg.lastAt||'',candidates:(roadCand[String(aid)]||[]).map(i=>({id:i.id,name:i.name,description:i.description,status:i.status}))};
+}
+app.get('/api/road-api',auth,canPerm('dispatch.manage'),(req,res)=>{ res.json(Object.assign({ok:true},roadApiView(agencyOf(req)))); });
+app.put('/api/road-api',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const aid=agencyOf(req), b=req.body||{}, p={};
+  if(typeof b.key==='string' && b.key.trim()){ if(b.key.trim().length>300) return res.status(400).json({ok:false,error:'Key too long'}); p.key=b.key.trim(); }
+  if(b.clearKey===true){ p.key=''; p.lastOk=null; p.lastMsg=''; }
+  if(typeof b.endpoint==='string'){ const e=b.endpoint.trim(); if(e && (e.length>400 || !roadUrlOk(e.replace(/\{KEY\}/g,'x')))) return res.status(400).json({ok:false,error:'Endpoint must be a public https URL'}); p.endpoint=e; }
+  if(Array.isArray(b.selected)) p.selected=b.selected.map(x=>String(x).slice(0,120)).slice(0,200);
+  roadApiSet(aid,p);
+  if(b.clearKey===true){ const A=String(aid); passes=passes.filter(x=>!(String(x.agencyId||DEFAULT_AGENCY_ID)===A && isAutoRoad(x))); delete roadCand[A]; }
+  await saveData();
+  res.json(Object.assign({ok:true},roadApiView(aid)));
+});
+app.post('/api/road-api/test',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const aid=agencyOf(req); const r=await roadFetch(aid);
+  if(r.ok) roadCand[String(aid)]=r.items;
+  roadApiSet(aid,{lastOk:r.ok,lastMsg:r.msg,lastAt:new Date().toISOString()}); await saveData();
+  res.json(Object.assign({ok:r.ok,msg:r.msg,count:(r.items||[]).length},roadApiView(aid)));
+});
+app.post('/api/road-api/sync',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const aid=agencyOf(req); const r=await syncRoadsFor(aid,true);
+  res.json(Object.assign({ok:r.ok,msg:r.msg,count:r.count},roadApiView(aid)));
+});
+app.post('/api/refresh-passes',auth,canPerm('dispatch.manage'),async(req,res)=>{ const r=await syncRoads(); res.json(r); });
 app.post('/api/refresh-weather',auth,canPerm('dispatch.manage'),async(req,res)=>{ const r=await syncWeather(agencyOf(req)); syncNwsAlerts(agencyOf(req)).catch(()=>{}); res.json(r); });
-app.get('/api/auto-sync', auth,canPerm('dispatch.manage'),async(req,res)=>{ const w=await syncWsdot(); const we=await syncWeather(); res.json({ok:true,wsdot:w,weather:we,calendar:{ok:true,msg:'External calendar sync removed - using local + ICS export only'},serverTime:agencyTime()}); });
+app.get('/api/auto-sync', auth,canPerm('dispatch.manage'),async(req,res)=>{ const w=await syncRoads(); const we=await syncWeather(); res.json({ok:true,roads:w,weather:we,calendar:{ok:true,msg:'External calendar sync removed - using local + ICS export only'},serverTime:agencyTime()}); });
 
 
 
@@ -1590,8 +1752,8 @@ app.post('/api/holiday-themes', auth, requireAgencyAdmin, async(req,res)=>{
 });
 console.log('Listening '+PORT);
   initDB().then(async()=>{
-    await syncWsdot(); await syncWeather(); await syncNwsAlerts(); for(const _a of [...new Set((USERS||[]).map(u=>u.agencyId||DEFAULT_AGENCY_ID))]){ try{ await checkCoverage(_a); }catch(e){} }
-    setInterval(async()=>{ await syncWsdot(); await syncWeather(); await syncNwsAlerts(); for(const _a of [...new Set((USERS||[]).map(u=>u.agencyId||DEFAULT_AGENCY_ID))]){ try{ await checkCoverage(_a); }catch(e){} } }, 10*60*1000);
+    await syncRoads(); await syncWeather(); await syncNwsAlerts(); for(const _a of [...new Set((USERS||[]).map(u=>u.agencyId||DEFAULT_AGENCY_ID))]){ try{ await checkCoverage(_a); }catch(e){} }
+    setInterval(async()=>{ await syncRoads(); await syncWeather(); await syncNwsAlerts(); for(const _a of [...new Set((USERS||[]).map(u=>u.agencyId||DEFAULT_AGENCY_ID))]){ try{ await checkCoverage(_a); }catch(e){} } }, 10*60*1000);
   });
 });
 

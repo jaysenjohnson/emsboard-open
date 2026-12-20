@@ -148,8 +148,7 @@ password, because anyone who has it can view the board.
 Environment variables, all optional:
 
 - `AIRNOW_KEY`: air quality data
-- `WSDOT_KEY`: Washington State mountain pass data (enables the
-  pass links; leave unset elsewhere)
+- Road conditions need no environment variable. Pick your state under Settings > Road Conditions, then paste that state's API key under Live Road Feed. Keys are saved in the database, not in files.
 
 Email notifications stay off until SMTP is configured.
 
@@ -161,6 +160,27 @@ Email notifications stay off until SMTP is configured.
     public/index.html   desktop app
     public/mobile.html  mobile page
     public/tv.html      TV display
+
+## Live road conditions
+
+Settings > Road Conditions: pick your state. If the state has a supported feed, the Live Road Feed card appears.
+
+1. Get a free developer key from the state (the card links to the sign-up page).
+2. Paste the key, click Save, then Test connection.
+3. Tick the roads and passes your crews follow and click Save selection.
+
+Selected roads refresh every 10 minutes on the Dashboard, TV display and mobile page. Keys are stored in your database, never in code or environment variables. Roads you add by hand are never touched.
+
+| State | Feed | Status |
+|---|---|---|
+| WA | WSDOT Traveler Information | Format matches the previous built-in feed |
+| ID | Idaho 511 | Unverified against live data |
+| UT | UDOT Traffic | Unverified against live data |
+| WI | Wisconsin 511 | Unverified against live data |
+| AK | Alaska 511 | Unverified against live data |
+| OR | ODOT TripCheck | Unverified, endpoint may need the Advanced field |
+
+Every other state shows a link to its official road-conditions site. If a state changes its API address, use the Advanced custom endpoint field (put {KEY} where the key goes).
 
 ## Notes
 
