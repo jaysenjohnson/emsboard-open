@@ -50,6 +50,34 @@ empty database and create your own admin account.
 
 ![Mobile page](docs/screenshots/mobile.png)
 
+**Calendar**
+
+![Calendar](docs/screenshots/calendar.png)
+
+**Fleet**
+
+![Fleet](docs/screenshots/fleet.png)
+
+**Messages**
+
+![Messages](docs/screenshots/messages.png)
+
+**People**
+
+![People](docs/screenshots/people.png)
+
+**Profile**
+
+![Profile](docs/screenshots/profile.png)
+
+**Safety**
+
+![Safety](docs/screenshots/safety.png)
+
+**Training**
+
+![Training](docs/screenshots/training.png)
+
 ## Install
 
 Requirements: a current Node.js LTS and PostgreSQL.
