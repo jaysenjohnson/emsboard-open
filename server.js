@@ -518,7 +518,7 @@ async function syncLookout(){
 }
 
 async function syncWsdot(){
-  if(!WSDOT_KEY){ if(passes.length) await syncLookout(); return {ok:false,msg:'WSDOT_KEY missing'}; }
+  if(!WSDOT_KEY){ if(passes.find(p=>p.name==='Lookout Pass')) await syncLookout(); return {ok:false,msg:'WSDOT_KEY missing'}; }
   const urls=[`https://wsdot.wa.gov/traffic/api/MountainPassConditions/MountainPassConditionsREST.svc/GetMountainPassConditionsAsJson?AccessCode=${WSDOT_KEY}`,`https://wsdot.com/traffic/api/MountainPassConditions/MountainPassConditionsREST.svc/GetMountainPassConditionsAsJson?AccessCode=${WSDOT_KEY}`];
   for(const url of urls){
     try{
@@ -1186,6 +1186,25 @@ app.delete('/api/shifts/:id',auth,canPerm('dispatch.manage'),async(req,res)=>{
     console.error('[DELETE /api/shifts] ', e && e.message);
     return res.status(500).json({ok:false,msg:'Delete failed: '+(e && e.message)});
   }
+});
+app.post('/api/passes',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const b=req.body||{}; const name=String(b.name||'').trim().slice(0,80);
+  if(!name) return res.json({ok:false,msg:'Name required'});
+  const st=String(b.status||'CLEAR').toUpperCase();
+  const okSt=['CLEAR','CAUTION','CLOSED','FREEZE'].indexOf(st)>=0?st:'CLEAR';
+  let p=passes.find(x=>x.name===name);
+  if(!p){ p={name:name,agencyId:DEFAULT_AGENCY_ID}; passes.push(p); }
+  p.description=String(b.description||'').trim().slice(0,200); p.status=okSt; p.source='Updated '+agencyTime();
+  await saveData(); await syncFleetPassesToTable();
+  res.json({ok:true});
+});
+app.delete('/api/passes',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const name=String(req.query.name||'');
+  const i=passes.findIndex(x=>x.name===name);
+  if(i<0) return res.json({ok:false,msg:'Not found'});
+  passes.splice(i,1);
+  await saveData(); await syncFleetPassesToTable();
+  res.json({ok:true});
 });
 app.post('/api/refresh-passes',auth,canPerm('dispatch.manage'),async(req,res)=>{ const r=await syncWsdot(); res.json(r); });
 app.post('/api/refresh-weather',auth,canPerm('dispatch.manage'),async(req,res)=>{ const r=await syncWeather(agencyOf(req)); syncNwsAlerts(agencyOf(req)).catch(()=>{}); res.json(r); });

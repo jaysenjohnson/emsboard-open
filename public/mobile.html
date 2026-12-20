@@ -266,7 +266,7 @@ async function loadBoard(){var el=$('board');el.innerHTML='<div class="card mute
    fleet.forEach(function(u){h+='<div class="item"><b>'+esc(u.unitNumber||'Unit')+'</b><div>🔴 '+esc(u.status||'Out of service')+(u.notes?' - '+esc(u.notes):'')+'</div></div>';});
    h+='</div>';}
   var passes=d.passes||[],bad=passes.filter(function(p){return String(p.status||'CLEAR').toUpperCase()!=='CLEAR';});
-  if(passes.length){h+='<div class="card"><h3>🏔️ Mountain Passes</h3>';
+  if(passes.length){h+='<div class="card"><h3>Road Conditions</h3>';
    if(bad.length)bad.forEach(function(p){h+='<div class="item"><b>'+esc(p.name)+'</b><div>'+esc(p.status)+(p.description?' - '+esc(p.description):'')+'</div></div>';});
    else h+='<div class="muted">All '+passes.length+' passes clear.</div>';
    h+='</div>';}
