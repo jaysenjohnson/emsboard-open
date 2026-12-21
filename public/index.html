@@ -94,7 +94,7 @@ window.saveRoadState=async function(){
 </script>
 <script>
 (function(){
-var cur=null,sel={};
+var cur=null,sel={},nm={},curCode='';
 function $(i){return document.getElementById(i);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function api(m,u,b){var t=(typeof getToken==='function')?getToken():'';return fetch(u,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json();});}
@@ -103,13 +103,27 @@ function drawList(){
   var q=($('raSearch').value||'').toLowerCase(),h='';
   (cur.candidates||[]).forEach(function(c){
     if(q&&(c.name+' '+c.description).toLowerCase().indexOf(q)<0)return;
-    h+='<label><input type="checkbox" data-id="'+esc(c.id)+'"'+(sel[c.id]?' checked':'')+'><span style="flex:1"><b>'+esc(c.name)+'</b> <span class="badge '+esc(c.status)+'">'+esc(c.status)+'</span><br><small style="color:#9FB0C9">'+esc(c.description)+'</small></span></label>';
+    h+='<label><input type="checkbox" data-id="'+esc(c.id)+'"'+(sel[c.id]?' checked':'')+'><span style="flex:1"><b>'+esc(c.name)+'</b> <span class="badge '+esc(c.status)+'">'+esc(c.status)+'</span><br><small style="color:#9FB0C9">'+esc(c.description)+'</small>'+(sel[c.id]?'<br><input type="text" class="raNm" data-nm="'+esc(c.id)+'" placeholder="Show on board as (optional): '+esc(c.name)+'" value="'+esc(nm[c.id]||'')+'">':'')+'</span></label>';
   });
   $('raList').innerHTML=h||'<small>Nothing to show yet. Click Test connection to load the list.</small>';
 }
+function drawTabs(v){
+  var codes=[],seen={},info={};
+  function add(c){if(c&&!seen[c]){seen[c]=1;codes.push(c);}}
+  add(v.primary);(v.configured||[]).forEach(function(c){add(c.code);info[c.code]=c;});
+  $('raTabs').innerHTML=codes.map(function(c){var i=info[c];return '<button type="button" class="raTab'+(c===v.state?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+(i&&i.hasKey?' \u2713':'')+(c===v.primary?' (main)':'')+'</button>';}).join('')||'<span class="rcHint">No feeds yet.</span>';
+  var h='<option value="">Add another state feed...</option>';
+  (v.feeds||[]).forEach(function(f){if(!seen[f.code])h+='<option value="'+esc(f.code)+'">'+esc(f.name)+'</option>';});
+  $('raAddSel').innerHTML=h;
+  $('raDel').style.display=info[v.state]?'':'none';
+}
 function render(v){
   if(!v||!v.ok&&v.error){msg(v&&v.error||'Error',true);return;}
-  cur=v;sel={};var hd=document.getElementById('rcHand');if(hd&&hd.getAttribute('data-s')!==String(!!v.supported)){hd.setAttribute('data-s',String(!!v.supported));hd.open=!v.supported;}(v.selected||[]).forEach(function(i){sel[i]=true;});
+  cur=v;curCode=v.state||'';sel={};nm={};Object.keys(v.names||{}).forEach(function(k){nm[k]=v.names[k];});
+  var fs=(v.feeds||[]).some(function(f){return f.code===v.primary;})||(v.configured||[]).length>0;
+  var hd=document.getElementById('rcHand');if(hd&&hd.getAttribute('data-s')!==String(fs)){hd.setAttribute('data-s',String(fs));hd.open=!fs;}
+  (v.selected||[]).forEach(function(i){sel[i]=true;});
+  drawTabs(v);
   var st=$('raState'),f=$('raForm');
   if(!v.state){st.textContent='Pick your state above first.';f.style.display='none';return;}
   if(!v.supported){st.textContent='There is no live feed for '+v.stateName+' yet. The board shows the link to the state site only.';f.style.display='none';return;}
@@ -118,27 +132,32 @@ function render(v){
   $('raHint').textContent=v.hasKey?'(saved '+v.keyHint+')':'(none saved)';
   $('raEndpoint').value=v.endpoint||'';
   $('raListWrap').style.display=(v.hasKey||(v.candidates||[]).length)?'':'none';
+  msg('');
   if(v.lastMsg)msg((v.lastOk===false?'Last sync failed: ':'Last sync: ')+v.lastMsg,v.lastOk===false);
   drawList();
 }
-function load(){return api('GET','/api/road-api').then(render).catch(function(){});}
-function saveCfg(){return api('PUT','/api/road-api',{key:$('raKey').value,endpoint:$('raEndpoint').value}).then(function(v){$('raKey').value='';return v;});}
+function load(){return api('GET','/api/road-api'+(curCode?'?code='+encodeURIComponent(curCode):'')).then(render).catch(function(){});}
+function saveCfg(){return api('PUT','/api/road-api',{code:curCode,key:$('raKey').value,endpoint:$('raEndpoint').value}).then(function(v){$('raKey').value='';return v;});}
+function refresh(){if(typeof window.loadData==='function')window.loadData();}
 function bind(){
   if(!$('raSave'))return;
-  $('raList').addEventListener('change',function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute('data-id')){sel[t.getAttribute('data-id')]=t.checked;}});
+  $('raList').addEventListener('change',function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute('data-id')){sel[t.getAttribute('data-id')]=t.checked;var sc=$('raList').scrollTop;drawList();$('raList').scrollTop=sc;}});$('raList').addEventListener('input',function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute('data-nm')){nm[t.getAttribute('data-nm')]=t.value;}});
   $('raSearch').addEventListener('input',function(){if(cur)drawList();});
+  $('raTabs').addEventListener('click',function(e){var b=e.target.closest?e.target.closest('.raTab'):null;if(!b)return;curCode=b.getAttribute('data-c');load();});
+  $('raAdd').onclick=function(){var c=$('raAddSel').value;if(!c){msg('Pick a state to add.',true);return;}api('POST','/api/road-api/state',{code:c}).then(function(v){if(v.error){msg(v.error,true);return;}render(v);msg('Added. Paste its key below.');});};
+  $('raDel').onclick=function(){if(!curCode||!confirm('Remove the '+curCode+' feed, its key and the roads it added?'))return;api('DELETE','/api/road-api/state?code='+encodeURIComponent(curCode)).then(function(v){curCode='';render(v);msg('Feed removed.');refresh();});};
   $('raSave').onclick=function(){saveCfg().then(function(v){if(v.error){msg(v.error,true);return;}render(v);msg('Saved.');});};
-  $('raTest').onclick=function(){msg('Testing...');saveCfg().then(function(v){if(v.error){msg(v.error,true);return;}return api('POST','/api/road-api/test').then(function(r){render(r);msg(r.msg,!r.ok);});});};
-  $('raSync').onclick=function(){msg('Syncing...');api('POST','/api/road-api/sync').then(function(r){render(r);msg(r.msg,!r.ok);if(typeof window.loadData==='function')window.loadData();});};
-  $('raClear').onclick=function(){if(!confirm('Remove the saved key and the roads it added?'))return;api('PUT','/api/road-api',{clearKey:true}).then(function(v){render(v);msg('Key removed.');if(typeof window.loadData==='function')window.loadData();});};
-  $('raSaveSel').onclick=function(){var ids=Object.keys(sel).filter(function(k){return sel[k];});msg('Saving...');api('PUT','/api/road-api',{selected:ids}).then(function(){return api('POST','/api/road-api/sync');}).then(function(r){render(r);msg(r.msg,!r.ok);if(typeof window.loadData==='function')window.loadData();});};
+  $('raTest').onclick=function(){msg('Testing...');saveCfg().then(function(v){if(v.error){msg(v.error,true);return;}return api('POST','/api/road-api/test',{code:curCode}).then(function(r){render(r);msg(r.msg,!r.ok);});});};
+  $('raSync').onclick=function(){msg('Syncing...');api('POST','/api/road-api/sync',{code:curCode}).then(function(r){render(r);msg(r.msg,!r.ok);refresh();});};
+  $('raClear').onclick=function(){if(!confirm('Remove the saved key and the roads it added?'))return;api('PUT','/api/road-api',{code:curCode,clearKey:true}).then(function(v){render(v);msg('Key removed.');refresh();});};
+  $('raSaveSel').onclick=function(){var ids=Object.keys(sel).filter(function(k){return sel[k];});msg('Saving...');api('PUT','/api/road-api',{code:curCode,selected:ids,names:(function(){var o={};ids.forEach(function(k){var v=String(nm[k]||'').trim();if(v)o[k]=v;});return o;})()}).then(function(){return api('POST','/api/road-api/sync',{code:curCode});}).then(function(r){render(r);msg(r.msg,!r.ok);refresh();});};
 }
 window.addEventListener('load',function(){
   bind();
   var ld=window.loadData;
   if(typeof ld==='function'){window.loadData=function(){var p=ld.apply(this,arguments);Promise.resolve(p).then(function(){return load();});return p;};}
   var sr=window.saveRoadState;
-  if(typeof sr==='function'){window.saveRoadState=function(){var p=sr.apply(this,arguments);Promise.resolve(p).then(function(){setTimeout(load,400);});return p;};}
+  if(typeof sr==='function'){window.saveRoadState=function(){var p=sr.apply(this,arguments);Promise.resolve(p).then(function(){setTimeout(function(){curCode='';load();},400);});return p;};}
   load();
 });
 })();
@@ -259,18 +278,24 @@ if(typeof openSettings==='function' && !window._smtpHooked){
 #roadsCard #raList label{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:8px;cursor:pointer}
 #roadsCard #raList label:hover{background:#1A2F4D}
 #roadsCard #raList input{width:auto;margin:3px 0 0}
+#roadsCard #raList input.raNm{width:100%;box-sizing:border-box;margin:6px 0 0}
 #roadsCard .rcHint{font-size:13px;color:#9FB0C9;margin:6px 0}
 #roadsCard .rcRow{justify-content:flex-start!important}
 #roadsCard .rcRow button{width:auto!important;margin:0!important;white-space:nowrap}
 #roadsCard #raList{border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:4px}
 #roadsCard #raList label+label{border-top:1px solid rgba(255,255,255,.05)}
 #roadsCard #roadList>div{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);margin:0!important}
+#roadsCard .raTab{background:#12233D;border:1px solid #2A3F5F;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
+#roadsCard .raTab.on{background:var(--agency-primary,#0B5ED7);border-color:var(--agency-accent,#FFD100)}
 </style>
 <p style="font-size:13px;color:#B0C4DE;margin-top:0">Shown on the Dashboard, TV and mobile board. Pick your state, optionally connect its live feed, then choose what to display.</p>
 <div class="rcRow"><label for="roadState" style="min-width:60px">State</label><select id="roadState" style="min-width:200px"><option value="">None</option></select><button type="button" onclick="saveRoadState()">Save state</button></div>
+<div class="rcSec">Live feeds</div>
+<div id="raTabs" class="rcRow"></div>
+<div class="rcRow" style="margin-top:8px"><select id="raAddSel" style="min-width:220px"><option value="">Add another state feed...</option></select><button type="button" class="gray" id="raAdd">Add</button><button type="button" class="gray" id="raDel" style="display:none">Remove this state</button></div>
 <div id="raState" class="rcHint">Loading...</div>
 <div id="raForm" style="display:none">
-<div class="rcSec">Live feed</div>
+<div class="rcSec">Feed settings</div>
 <label for="raKey" style="display:block;margin:0 0 4px">API key <span id="raHint" class="rcHint"></span></label>
 <input type="password" id="raKey" placeholder="Paste key (saved on the server, never shown again)" autocomplete="off">
 <details style="margin:10px 0"><summary style="cursor:pointer;font-size:13px;color:#9FB0C9">Advanced: custom endpoint</summary>

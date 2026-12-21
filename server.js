@@ -555,8 +555,24 @@ function roadNorm(kind,rec){
   const parts=[st,wx,sp].filter(Boolean);
   return {id:roadPick(m,['id','roadid','reportid'])||name,name:name,description:parts.join(' • ')||'No details',status:roadStatus(st?(st+' '+sp):(wx+' '+sp))};
 }
-async function roadFetch(aid){
-  const cfg=roadApiFor(aid), site=roadSiteFor(aid), code=(site&&site.code)||'', A=ROAD_API[code];
+function roadStates(aid){
+  const c=roadApiFor(aid);
+  if(!c.states){
+    c.states={};
+    const code=(roadSiteFor(aid)||{}).code||'';
+    if(code && (c.key||c.endpoint||(c.selected&&c.selected.length))){
+      c.states[code]={key:c.key||'',endpoint:c.endpoint||'',selected:c.selected||[],lastOk:c.lastOk===undefined?null:c.lastOk,lastMsg:c.lastMsg||'',lastAt:c.lastAt||''};
+      delete c.key; delete c.endpoint; delete c.selected; delete c.lastOk; delete c.lastMsg; delete c.lastAt;
+    }
+    roadApiByAgency[String(aid)]=c;
+  }
+  return c.states;
+}
+function roadStateGet(aid,code){ return roadStates(aid)[code]||{}; }
+function roadStateSet(aid,code,patch){ const st=roadStates(aid); st[code]=Object.assign({},st[code]||{},patch); return st[code]; }
+function roadAnyKey(aid){ const st=roadStates(aid); return Object.keys(st).some(k=>st[k]&&st[k].key); }
+async function roadFetch(aid,code){
+  const cfg=roadStateGet(aid,code), A=ROAD_API[code];
   if(!A) return {ok:false,msg:'No live feed for this state yet'};
   if(!cfg.key) return {ok:false,msg:'No API key saved'};
   const key=cfg.key, urls=[], headers={Accept:'application/json'};
@@ -593,42 +609,44 @@ async function roadFetch(aid){
   return {ok:false,msg:last};
 }
 async function syncRoadsFor(aid,doSave){
-  const A=String(aid), cfg=roadApiFor(aid), mine=p=>String(p.agencyId||DEFAULT_AGENCY_ID)===A;
-  const r=await roadFetch(aid);
-  const stamp=new Date().toISOString();
-  if(!r.ok){
-    if(!cfg.key) passes=passes.filter(p=>!(mine(p)&&isAutoRoad(p)));
-    roadApiSet(aid,{lastOk:false,lastMsg:r.msg,lastAt:stamp});
-    if(doSave) await saveData();
-    return {ok:false,msg:r.msg,count:0};
+  const A=String(aid), mine=p=>String(p.agencyId||DEFAULT_AGENCY_ID)===A;
+  const st=roadStates(aid), stamp=new Date().toISOString();
+  const good=[], failed=new Set(), msgs=[]; let tried=0;
+  for(const code of Object.keys(st)){
+    if(!st[code]||!st[code].key) continue;
+    tried++;
+    const r=await roadFetch(aid,code);
+    if(!r.ok){ failed.add(code); msgs.push(code+': '+r.msg); roadStateSet(aid,code,{lastOk:false,lastMsg:r.msg,lastAt:stamp}); continue; }
+    roadCand[A+'|'+code]=r.items; good.push({code:code,items:r.items});
   }
-  roadCand[A]=r.items;
-  const code=(roadSiteFor(aid)||{}).code||'';
-  const sel=new Set(cfg.selected||[]);
-  passes=passes.filter(p=>!(mine(p)&&isAutoRoad(p)));
+  passes=passes.filter(p=>!(mine(p)&&isAutoRoad(p)&&!failed.has(String(p.source||'').slice(0,2))));
   const taken=new Set(passes.filter(mine).map(p=>p.name));
   let n=0;
-  for(const it of r.items){
-    if(!sel.has(String(it.id))) continue;
-    let nm=it.name; if(taken.has(nm)) nm=it.name+' ('+it.id+')'; if(taken.has(nm)) continue;
-    taken.add(nm);
-    passes.push({name:nm,description:it.description,status:it.status,source:code+' API '+agencyTime(),agencyId:A});
-    n++;
+  for(const g of good){
+    const sel=new Set(roadStateGet(aid,g.code).selected||[]); let c=0;
+    for(const it of g.items){
+      if(!sel.has(String(it.id))) continue;
+      const nmap=roadStateGet(aid,g.code).names||{}; const base=String(nmap[it.id]||it.name); let nm=base; if(taken.has(nm)) nm=base+' ('+it.id+')'; if(taken.has(nm)) continue;
+      taken.add(nm);
+      passes.push({name:nm,description:it.description,status:it.status,source:g.code+' API '+agencyTime(),agencyId:A});
+      c++;
+    }
+    n+=c;
+    roadStateSet(aid,g.code,{lastOk:true,lastMsg:'Updated '+c+' of '+g.items.length+' available',lastAt:stamp});
   }
-  roadApiSet(aid,{lastOk:true,lastMsg:'Updated '+n+' of '+r.items.length+' available',lastAt:stamp});
-  lastWsdotSync=stamp;
+  if(good.length) lastWsdotSync=stamp;
   if(doSave) await saveData();
-  return {ok:true,msg:'Updated '+n+' roads/passes',count:n};
+  const ok=tried>0&&!failed.size;
+  return {ok:ok,msg:tried===0?'No API key saved':(ok?('Updated '+n+' roads/passes'):msgs.join('; ')),count:n};
 }
 async function syncRoads(){
-  const ids=Object.keys(roadApiByAgency).filter(k=>roadApiByAgency[k]&&roadApiByAgency[k].key);
+  const ids=Object.keys(roadApiByAgency).filter(k=>roadAnyKey(k));
   if(!ids.length) return {ok:false,msg:'No road feed configured'};
   let ok=true,n=0,msgs=[];
   for(const aid of ids){ const r=await syncRoadsFor(aid,false); if(!r.ok) ok=false; n+=r.count||0; if(!r.ok) msgs.push(aid+': '+r.msg); }
   await saveData();
   return {ok:ok,msg:ok?('Updated '+n+' roads/passes'):msgs.join('; '),count:n};
 }
-
 async function geocodeCity(name,state){
  try{
   const u='https://geocoding-api.open-meteo.com/v1/search?name='
@@ -889,7 +907,7 @@ app.get('/api/dashboard',auth,async(req,res)=>{
     try{ _myEvents=await pgGetEvents(_aid); }catch(e){ _myEvents=filterAgency(events,_aid); } const _myFleet=filterAgency(fleetUnits,_aid); res.json({ok:true,user:req.user,passes:cleanPasses,roadSite:roadSiteFor(_aid),weather:(weatherByAgency[_aid]||weather),shifts:_myShifts,safetyMessage:getSafetyFor(_aid),events:_myEvents,unitStatuses:filterUnitStatuses(_aid),fleetUnits:_myFleet,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});
 });
 
-app.get('/api/status',auth,async(req,res)=>{ let _sc=0; try{ const _r=await pgPool.query('SELECT COUNT(*) c FROM shifts WHERE agency=$1',[String(agencyOf(req))]); _sc=+_r.rows[0].c; }catch(e){ _sc=filterAgency(shifts,agencyOf(req)).length; } res.json({ok:true,roads:!!(roadApiFor(agencyOf(req)).key),airnow:(weatherCfgFor(agencyOf(req)).aqSource==='airnow'&&!!weatherCfgFor(agencyOf(req)).airnowKey),jwt:!!process.env.JWT_SECRET,db:!!pgPool,dbReady,users:filterAgency(USERS,agencyOf(req)).length,shifts:_sc,passes:passes.length,events:filterAgency(events,agencyOf(req)).length,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});});
+app.get('/api/status',auth,async(req,res)=>{ let _sc=0; try{ const _r=await pgPool.query('SELECT COUNT(*) c FROM shifts WHERE agency=$1',[String(agencyOf(req))]); _sc=+_r.rows[0].c; }catch(e){ _sc=filterAgency(shifts,agencyOf(req)).length; } res.json({ok:true,roads:roadAnyKey(agencyOf(req)),airnow:(weatherCfgFor(agencyOf(req)).aqSource==='airnow'&&!!weatherCfgFor(agencyOf(req)).airnowKey),jwt:!!process.env.JWT_SECRET,db:!!pgPool,dbReady,users:filterAgency(USERS,agencyOf(req)).length,shifts:_sc,passes:passes.length,events:filterAgency(events,agencyOf(req)).length,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,lastCalSyncMsg,serverTime:agencyTime()});});
 
 app.get('/api/events',auth,async(req,res)=>res.json({ok:true,events:await pgGetEvents(agencyOf(req)), lastCalSync, lastCalSyncMsg}));
 app.post('/api/events',auth,canPerm('events.manage'),async(req,res)=>{
@@ -1374,32 +1392,48 @@ app.delete('/api/passes',auth,canPerm('dispatch.manage'),async(req,res)=>{
   await saveData(); await syncFleetPassesToTable();
   res.json({ok:true});
 });
-function roadApiView(aid){
-  const cfg=roadApiFor(aid), site=roadSiteFor(aid)||{}, code=site.code||'', A=ROAD_API[code]||null;
-  const k=String(cfg.key||'');
-  return {state:code,stateName:site.state||'',supported:!!A,feed:A?A.name:'',signup:A?A.signup:'',hasKey:!!k,keyHint:k.length>=12?('••••'+k.slice(-4)):(k?'••••':''),endpoint:cfg.endpoint||'',selected:cfg.selected||[],lastOk:cfg.lastOk===undefined?null:cfg.lastOk,lastMsg:cfg.lastMsg||'',lastAt:cfg.lastAt||'',candidates:(roadCand[String(aid)]||[]).map(i=>({id:i.id,name:i.name,description:i.description,status:i.status}))};
+function roadCodeOf(req){ const c=String((req.query&&req.query.code)||(req.body&&req.body.code)||'').toUpperCase().trim(); if(/^[A-Z]{2}$/.test(c)&&ROAD_SITES[c]) return c; const s=roadSiteFor(agencyOf(req)); return s?s.code:''; }
+function roadDropAuto(aid,code){ const A=String(aid); passes=passes.filter(x=>!(String(x.agencyId||DEFAULT_AGENCY_ID)===A && isAutoRoad(x) && String(x.source||'').indexOf(code+' API ')===0)); delete roadCand[A+'|'+code]; }
+function roadApiView(aid,code){
+  const site=roadSiteFor(aid)||{}; code=code||site.code||'';
+  const st=roadStates(aid), cfg=st[code]||{}, A=ROAD_API[code]||null, k=String(cfg.key||'');
+  return {state:code,stateName:(ROAD_SITES[code]||[''])[0],primary:site.code||'',supported:!!A,feed:A?A.name:'',signup:A?A.signup:'',hasKey:!!k,keyHint:k.length>=12?('••••'+k.slice(-4)):(k?'••••':''),endpoint:cfg.endpoint||'',selected:cfg.selected||[],names:cfg.names||{},lastOk:cfg.lastOk===undefined?null:cfg.lastOk,lastMsg:cfg.lastMsg||'',lastAt:cfg.lastAt||'',candidates:(roadCand[String(aid)+'|'+code]||[]).map(i=>({id:i.id,name:i.name,description:i.description,status:i.status})),feeds:Object.keys(ROAD_API).map(c=>({code:c,name:((ROAD_SITES[c]||[c])[0])+' - '+ROAD_API[c].name})),configured:Object.keys(st).map(c=>({code:c,name:(ROAD_SITES[c]||[c])[0],hasKey:!!(st[c]&&st[c].key),supported:!!ROAD_API[c],count:((st[c]&&st[c].selected)||[]).length}))};
 }
-app.get('/api/road-api',auth,canPerm('dispatch.manage'),(req,res)=>{ res.json(Object.assign({ok:true},roadApiView(agencyOf(req)))); });
+app.get('/api/road-api',auth,canPerm('dispatch.manage'),(req,res)=>{ res.json(Object.assign({ok:true},roadApiView(agencyOf(req),roadCodeOf(req)))); });
 app.put('/api/road-api',auth,canPerm('dispatch.manage'),async(req,res)=>{
-  const aid=agencyOf(req), b=req.body||{}, p={};
+  const aid=agencyOf(req), b=req.body||{}, p={}, code=roadCodeOf(req);
+  if(!code) return res.status(400).json({ok:false,error:'Pick a state first'});
   if(typeof b.key==='string' && b.key.trim()){ if(b.key.trim().length>300) return res.status(400).json({ok:false,error:'Key too long'}); p.key=b.key.trim(); }
   if(b.clearKey===true){ p.key=''; p.lastOk=null; p.lastMsg=''; }
   if(typeof b.endpoint==='string'){ const e=b.endpoint.trim(); if(e && (e.length>400 || !roadUrlOk(e.replace(/\{KEY\}/g,'x')))) return res.status(400).json({ok:false,error:'Endpoint must be a public https URL'}); p.endpoint=e; }
   if(Array.isArray(b.selected)) p.selected=b.selected.map(x=>String(x).slice(0,120)).slice(0,200);
-  roadApiSet(aid,p);
-  if(b.clearKey===true){ const A=String(aid); passes=passes.filter(x=>!(String(x.agencyId||DEFAULT_AGENCY_ID)===A && isAutoRoad(x))); delete roadCand[A]; }
+  if(b.names&&typeof b.names==='object'&&!Array.isArray(b.names)){ const nn={}; Object.keys(b.names).slice(0,200).forEach(k=>{ const v=String(b.names[k]==null?'':b.names[k]).trim().slice(0,80); if(v) nn[String(k).slice(0,120)]=v; }); p.names=nn; }
+  roadStateSet(aid,code,p);
+  if(b.clearKey===true) roadDropAuto(aid,code);
   await saveData();
-  res.json(Object.assign({ok:true},roadApiView(aid)));
+  res.json(Object.assign({ok:true},roadApiView(aid,code)));
+});
+app.post('/api/road-api/state',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const aid=agencyOf(req), code=String((req.body||{}).code||'').toUpperCase().trim();
+  if(!/^[A-Z]{2}$/.test(code)||!ROAD_SITES[code]) return res.status(400).json({ok:false,error:'Unknown state'});
+  roadStateSet(aid,code,{}); await saveData();
+  res.json(Object.assign({ok:true},roadApiView(aid,code)));
+});
+app.delete('/api/road-api/state',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  const aid=agencyOf(req), code=String(req.query.code||'').toUpperCase().trim(); const st=roadStates(aid);
+  if(!st[code]) return res.json({ok:false,msg:'Not found'});
+  roadDropAuto(aid,code); delete st[code]; await saveData();
+  res.json(Object.assign({ok:true},roadApiView(aid,'')));
 });
 app.post('/api/road-api/test',auth,canPerm('dispatch.manage'),async(req,res)=>{
-  const aid=agencyOf(req); const r=await roadFetch(aid);
-  if(r.ok) roadCand[String(aid)]=r.items;
-  roadApiSet(aid,{lastOk:r.ok,lastMsg:r.msg,lastAt:new Date().toISOString()}); await saveData();
-  res.json(Object.assign({ok:r.ok,msg:r.msg,count:(r.items||[]).length},roadApiView(aid)));
+  const aid=agencyOf(req), code=roadCodeOf(req); const r=await roadFetch(aid,code);
+  if(r.ok) roadCand[String(aid)+'|'+code]=r.items;
+  roadStateSet(aid,code,{lastOk:r.ok,lastMsg:r.msg,lastAt:new Date().toISOString()}); await saveData();
+  res.json(Object.assign({ok:r.ok,msg:r.msg,count:(r.items||[]).length},roadApiView(aid,code)));
 });
 app.post('/api/road-api/sync',auth,canPerm('dispatch.manage'),async(req,res)=>{
-  const aid=agencyOf(req); const r=await syncRoadsFor(aid,true);
-  res.json(Object.assign({ok:r.ok,msg:r.msg,count:r.count},roadApiView(aid)));
+  const aid=agencyOf(req), code=roadCodeOf(req); const r=await syncRoadsFor(aid,true);
+  res.json(Object.assign({ok:r.ok,msg:r.msg,count:r.count},roadApiView(aid,code)));
 });
 app.post('/api/refresh-passes',auth,canPerm('dispatch.manage'),async(req,res)=>{ const r=await syncRoads(); res.json(r); });
 function weatherCfgFor(id){ return weatherCfgByAgency[String(id)]||{}; }
