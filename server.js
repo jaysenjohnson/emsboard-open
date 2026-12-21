@@ -522,6 +522,7 @@ function roadUrlOk(u){
 }
 function roadStatus(t){
   t=String(t||'').toLowerCase();
+  t=t.replace(/oversize[^,;\/]*/g,' ');
   if(/closed|impassable|no travel|not advised|prohibited/.test(t)) return 'CLOSED';
   if(/ice|icy|frost|freez|black/.test(t)) return 'FREEZE';
   if(/snow|slush|slick|packed|chain|traction|caution|drift|blowing|poor|hazard|advisory|reduced/.test(t)) return 'CAUTION';
