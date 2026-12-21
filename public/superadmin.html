@@ -40,4 +40,4 @@ alert(d.ok?('Created '+slug+'\nAdmin: '+adminUsername+'\nTemp password: '+(d.tem
 async function createAgency(){var b={};['slug','name','city','shortName','tagline','primary','accent','plan','adminUsername','adminFirstName','adminLastName','billingEmail'].forEach(function(id){b[id]=document.getElementById(id).value});
 var d=await api('/api/superadmin/agencies',{method:'POST',body:JSON.stringify(b)});cmsg.textContent=d.ok?('Created. Temp password: '+(d.tempPassword||'')):d.msg;load()}
 init();
-</script></body></html>
+</script><script src="about.js"></script></body></html>

@@ -21,4 +21,4 @@
 async function send(){var b={};['agencyName','city','contactName','email','phone','crewSize','plan','notes'].forEach(function(id){b[id]=document.getElementById(id).value});
 var r=await fetch('/api/access-requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});var d=await r.json();
 document.getElementById('msg').textContent=d.msg||(d.ok?'Request received':'Failed');document.getElementById('msg').style.color=d.ok?'green':'#C1272D';}
-</script></body></html>
+</script><script src="about.js"></script></body></html>
