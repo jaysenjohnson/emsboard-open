@@ -145,10 +145,10 @@ password, because anyone who has it can view the board.
 
 ## Optional settings
 
-Environment variables, all optional:
+No API keys go in files or environment variables. Enter them in Settings, where they are saved in the database and never shown back in full:
 
-- `AIRNOW_KEY`: air quality data
-- Road conditions need no environment variable. Pick your state under Settings > Road Conditions, then paste that state's API key under Live Road Feed. Keys are saved in the database, not in files.
+- Air quality: paste your AirNow key under Settings > Integrations.
+- Road conditions: pick your main state under Settings > Road Conditions, then paste each state's API key under Live feeds.
 
 Email notifications stay off until SMTP is configured.
 
