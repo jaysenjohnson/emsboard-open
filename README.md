@@ -163,18 +163,18 @@ Email notifications stay off until SMTP is configured.
 
 ## Live road conditions
 
-Settings > Road Conditions: pick your state. If the state has a supported feed, the Live Road Feed card appears.
+Settings > Road Conditions: pick your main state (this sets the official-site link). Each state with a supported feed gets its own tab under Live feeds, and you can add more than one, for example WA and ID for an agency whose roads run up to Lookout Pass.
 
 1. Get a free developer key from the state (the card links to the sign-up page).
 2. Paste the key, click Save, then Test connection.
-3. Tick the roads and passes your crews follow and click Save selection.
+3. Tick the roads and passes your crews follow. To shorten a name, type your own in the Show on board as box, then click Save selection & sync.
 
-Selected roads refresh every 10 minutes on the Dashboard, TV display and mobile page. Keys are stored in your database, never in code or environment variables. Roads you add by hand are never touched.
+Selected roads refresh every 10 minutes on the Dashboard, TV display and mobile page. Keys are stored in your database, never in code or environment variables. Roads you add by hand are never touched. If one state's feed is down, its last roads stay on the board and the other states keep updating.
 
 | State | Feed | Status |
 |---|---|---|
-| WA | WSDOT Traveler Information | Format matches the previous built-in feed |
-| ID | Idaho 511 | Unverified against live data |
+| WA | WSDOT Traveler Information | Verified against live data |
+| ID | Idaho 511 | Verified against live data |
 | UT | UDOT Traffic | Unverified against live data |
 | WI | Wisconsin 511 | Unverified against live data |
 | AK | Alaska 511 | Unverified against live data |
