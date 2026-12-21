@@ -8,9 +8,10 @@ var LIC=(MODE==='mit')
  : 'All rights reserved. Unauthorized copying, modification or distribution is prohibited.';
 var DATA='Data sources: weather alerts and forecasts from the National Weather Service (weather.gov); air quality from AirNow (airnow.gov, U.S. EPA); road conditions from WSDOT and the state 511 or TripCheck feeds you enable. Each remains the property of its provider and is used under the terms of that provider.';
 var NOTE='EMSBoard is a situational-awareness display. It does not replace official dispatch, CAD or agency protocols, and data from outside sources may be delayed or incomplete. Agency names and logos belong to their respective owners.';
+var LOCN='Location: while you are on shift, the EMSBoard mobile page shares your unit\'s position with dispatch so it appears on the live map. Sharing stops when your shift ends.';
 var SHORT='EMSBoard is a situational-awareness display and does not replace official dispatch, CAD or agency protocols.';
 function d(t){return '<div style="font-size:14px;color:#B0C4DE;margin:10px 0;line-height:1.6">'+t+'</div>';}
-function full(){return d('<b style="color:#fff">EMSBoard</b> &middot; Version '+VER)+d(LINE)+d(LIC)+d(DATA)+d(NOTE);}
+function full(){return d('<b style="color:#fff">EMSBoard</b> &middot; Version '+VER)+d(LINE)+d(LIC)+d(DATA)+d(NOTE)+d(LOCN);}
 var cs='text-align:center;font-size:12px;color:#8A9BB5;line-height:1.5;margin:14px auto 0;max-width:340px;padding:0 8px';
 var tg=[document.getElementById('login'),document.getElementById('tab-login')];
 if(/request-access/.test(location.pathname)) tg.push(document.body);

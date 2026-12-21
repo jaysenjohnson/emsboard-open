@@ -317,6 +317,12 @@ if(typeof openSettings==='function' && !window._smtpHooked){
 </details>
 </div>
 
+<div class="card" id="liveMapCard"><h2>&#128506;&#65039; Live Map</h2>
+<div style="font-size:13px;color:#B0C4DE;margin:0 0 10px;line-height:1.5">Units on shift share their location from the mobile app and appear on the map from the header button. Leave the tile URL blank to use OpenStreetMap's free tiles.</div>
+<label style="display:block;margin-bottom:8px">Tile URL (https, with {z} {x} {y})<input id="lmTileUrl" type="text" placeholder="https://tile.openstreetmap.org/{z}/{x}/{y}.png" style="width:100%"></label>
+<label style="display:block;margin-bottom:10px">Attribution text<input id="lmAttr" type="text" placeholder="&copy; OpenStreetMap contributors" style="width:100%"></label>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" onclick="LM.cfgSave()">Save</button><button type="button" class="gray" onclick="LM.cfgSave(true)">Use default</button></div>
+<div id="lmCfgMsg" style="font-size:13px;margin-top:8px;color:#9FB0C9"></div></div>
 <div class="card" id="weatherCard"><h2>🌤️ Weather &amp; Air Quality</h2>
 <style>
 #weatherCard .rcSec{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8FA8C8;margin:22px 0 10px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
@@ -2505,7 +2511,7 @@ document.body.appendChild(b);document.body.style.paddingTop='42px';}).catch(func
  window.saveEditShift=wrapped;
 })();
 </script>
-<style>#sWheel .wcol,#eWheel .wcol{padding:0!important}#sWheel [style*="pointer-events:none"],#eWheel [style*="pointer-events:none"]{display:none!important}#sWheel .wit.on,#eWheel .wit.on{color:#6F86A6!important;font-weight:400!important}#sWheel .wit:hover,#eWheel .wit:hover{background:#1E3A5F;color:#fff!important}</style><style>#sWheel .wcol,#eWheel .wcol{height:240px!important}</style><script src="about.js"></script></body></html>
+<style>#sWheel .wcol,#eWheel .wcol{padding:0!important}#sWheel [style*="pointer-events:none"],#eWheel [style*="pointer-events:none"]{display:none!important}#sWheel .wit.on,#eWheel .wit.on{color:#6F86A6!important;font-weight:400!important}#sWheel .wit:hover,#eWheel .wit:hover{background:#1E3A5F;color:#fff!important}</style><style>#sWheel .wcol,#eWheel .wcol{height:240px!important}</style><script src="about.js"></script><script src="livemap.js"></script></body></html>
 
 <script>setTimeout(()=>{var d=document.getElementById('sDate'); if(d&&!d.value) d.value=new Date().toLocaleDateString('en-CA',{timeZone:(window.__TZ||'America/Los_Angeles')});},500);</script>
 <script>
