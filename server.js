@@ -1288,6 +1288,19 @@ app.put('/api/shifts/:id',auth,canPerm('dispatch.manage'),async(req,res)=>{
     return res.status(500).json({ok:false,msg:'Update failed: '+(e && e.message)});
   }
 });
+app.post('/api/shifts/delete-group',auth,canPerm('dispatch.manage'),async(req,res)=>{
+  try{ const aid=agencyOf(req); const ids=(Array.isArray((req.body||{}).ids)?req.body.ids:[]).map(Number).filter(n=>Number.isInteger(n)).slice(0,50);
+    if(!ids.length) return res.json({ok:false,msg:'No shifts'});
+    const r=await pgPool.query('SELECT * FROM shifts WHERE id = ANY($1::bigint[])',[ids]);
+    const rows=r.rows.map(pgShiftToJson).filter(d=>d && inAgency(d,aid));
+    if(!rows.length) return res.json({ok:false,msg:'Not found'});
+    await pgPool.query('DELETE FROM shifts WHERE id = ANY($1::bigint[])',[rows.map(d=>d.id)]);
+    const groups={}; rows.forEach(d=>{ const k=d.unit+'|'+d.time+'|'+d.date; (groups[k]=groups[k]||[]).push(d); });
+    Object.keys(groups).forEach(k=>{ const g=groups[k], f=g[0]; const crew=g.map(x=>x.crew||'').filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(', ');
+      try{ createNotification('shift_deleted','Shift Deleted: '+f.unit, crew+' - '+f.time, {target:'admins', relatedId:f.id, targetUserId:f.userId, agencyId:f.agencyId||aid}); }catch(e){}
+      g.slice(1).forEach(x=>{ try{ const u=x.userId&&USERS.find(z=>String(z.id)===String(x.userId)); if(u&&typeof sendEmailNotification==='function') sendEmailNotification(u,{type:'shift_deleted',title:'Shift Deleted: '+f.unit,body:crew+' - '+f.time,message:crew+' - '+f.time}).catch(()=>{}); }catch(e){} }); });
+    res.json({ok:true,deleted:rows.length});
+  }catch(e){ res.json({ok:false,msg:'Delete failed'}); } });
 app.delete('/api/shifts/:id',auth,canPerm('dispatch.manage'),async(req,res)=>{
   try{
     const id=+req.params.id;
