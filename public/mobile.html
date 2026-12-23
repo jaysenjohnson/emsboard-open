@@ -256,7 +256,7 @@ async function loadBoard(){var el=$('board');el.innerHTML='<div class="card mute
   if(w.temp!==undefined||w.condition)h+='<div class="card"><h3>🌦️ '+esc(String(w.label||'').split(',')[0])+' Weather</h3><div style="font-size:26px;font-weight:800">'+esc(w.temp!==undefined?w.temp+'°':'')+' <span style="font-size:15px">'+esc(w.condition||'')+'</span></div><div class="muted">'+esc(w.details||'')+(w.aqi!==undefined?'<br>AQI '+esc(w.aqi)+' '+esc(w.aqiLabel||''):'')+'</div></div>';
   var shifts=groupShifts((d.shifts||[]).filter(function(x){return x.date===today||(window.shiftCarry&&window.shiftCarry(x));}));
   h+='<div class="card"><h3>📋 Today\'s Crew</h3>';
-  if(shifts.length)shifts.forEach(function(x){h+='<div class="item"><b>'+esc(x.unit||x.title||'Shift')+'</b>'+(window.shiftBadge?window.shiftBadge(x):'')+'<div>'+esc(x.time||'')+' - '+esc(x.type||'')+' - '+esc(x.crew||'')+'</div></div>';});
+  if(shifts.length)shifts.forEach(function(x){h+='<div class="item"><b>'+esc(x.unit||x.title||'Shift')+'</b>'+(window.shiftBadge?window.shiftBadge(x):'')+'<div>'+esc(x.time||'')+' - '+esc(x.type||'')+' - '+esc(x.crew||'OPEN - needs crew')+'</div></div>';});
   else h+='<div class="muted">No shifts today.</div>';
   h+='</div>';
   var us=d.unitStatuses||{},units=Object.keys(us).filter(function(u){return us[u]&&us[u].status&&us[u].status!=='AVAILABLE';});
@@ -676,7 +676,7 @@ b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#C
 document.body.appendChild(b);document.body.style.paddingTop='42px';}).catch(function(){});}catch(e){}})();
 </script>
 <script id="mm-prefs-js">
-var MM_PREF_LABELS={shift_posted:'Shift posted',shift_changed:'Shift changed',shift_deleted:'Shift deleted',coverage_gap:'Coverage gaps',safety_message:'Safety messages',event_new:'New events',event_changed:'Event changed',event_deleted:'Event deleted',timeoff_request:'Time-off requests',weather_alert:'Weather alerts',user_added:'New users',role_changed:'Role changes',incident_new:'New incidents',access_request:'Access requests'};
+var MM_PREF_LABELS={shift_posted:'Shift posted',shift_changed:'Shift changed',shift_deleted:'Shift deleted',coverage_gap:'Coverage gaps',safety_message:'Safety messages',event_new:'New events',event_changed:'Event changed',event_deleted:'Event deleted',timeoff_request:'Shift requests (trades, time off, pick-ups)',weather_alert:'Weather alerts',user_added:'New users',role_changed:'Role changes',incident_new:'New incidents',access_request:'Access requests'};
 async function mmLoadPrefs(){var el=document.getElementById('mmPrefs');if(!el)return;
  var d=await api('/api/notifications/prefs');
  if(!d.ok){el.innerHTML='<div class="muted">Could not load preferences.</div>';return;}
@@ -704,4 +704,4 @@ async function mePost(){ var t=$('mePostText').value.trim(); if(!t){alert('Write
 async function meLikePost(id){ await api('/api/profile/posts/'+id+'/like',{method:'POST',body:'{}'}); meLoadPosts(); }
 async function meDeletePost(id){ if(!confirm('Delete this post?'))return; var d=await api('/api/profile/posts/'+id,{method:'DELETE'}); if(!d.ok){alert(d.msg||'Could not delete');return;} meLoadPosts(); }
 </script>
-<script src="about.js"></script><script src="livemap.js"></script><script src="livemap_m.js"></script><script src="safety.js"></script><script src="incident.js"></script></body></html>
+<script src="about.js"></script><script src="livemap.js"></script><script src="livemap_m.js"></script><script src="safety.js"></script><script src="requests.js?v=1"></script><script src="incident.js"></script></body></html>

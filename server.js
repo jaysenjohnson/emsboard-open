@@ -269,6 +269,7 @@ await pgPool.query(`CREATE TABLE IF NOT EXISTS access_requests (id TEXT PRIMARY 
 await pgPool.query(`CREATE TABLE IF NOT EXISTS safety_messages (id SERIAL PRIMARY KEY, agency TEXT NOT NULL, text TEXT NOT NULL, level TEXT DEFAULT 'INFO', require_ack BOOLEAN DEFAULT TRUE, posted_by TEXT, posted_by_name TEXT, posted_at TIMESTAMPTZ DEFAULT NOW(), cleared_at TIMESTAMPTZ)`);
 await pgPool.query(`CREATE INDEX IF NOT EXISTS safety_messages_agency_idx ON safety_messages (agency, posted_at DESC)`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS safety_message_reads (message_id INT NOT NULL REFERENCES safety_messages(id) ON DELETE CASCADE, username TEXT NOT NULL, display_name TEXT, read_at TIMESTAMPTZ DEFAULT NOW(), PRIMARY KEY (message_id, username))`);
+await pgPool.query(`CREATE TABLE IF NOT EXISTS public.shift_requests (id serial PRIMARY KEY, agency_id text NOT NULL, type text NOT NULL, status text NOT NULL DEFAULT 'PENDING', requester_id integer NOT NULL, requester_name text DEFAULT '', peer_id integer, peer_name text DEFAULT '', shift_id integer, peer_shift_id integer, start_date text DEFAULT '', end_date text DEFAULT '', reason text DEFAULT '', peer_response text DEFAULT '', decided_by text DEFAULT '', decided_at timestamp with time zone, decision_note text DEFAULT '', created_at timestamp with time zone DEFAULT now())`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS incidents (id SERIAL PRIMARY KEY, agency TEXT NOT NULL, title TEXT NOT NULL, date TEXT, time TEXT, location TEXT DEFAULT '', type TEXT DEFAULT 'Other', severity TEXT DEFAULT 'Low', people_involved TEXT DEFAULT '', description TEXT DEFAULT '', actions_taken TEXT DEFAULT '', reporter TEXT, reporter_id TEXT, reporter_name TEXT, status TEXT DEFAULT 'New', admin_notes TEXT DEFAULT '', assigned_to TEXT DEFAULT '', assigned_name TEXT DEFAULT '', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ, resolved_at TIMESTAMPTZ)`);
 await pgPool.query(`CREATE INDEX IF NOT EXISTS incidents_agency_idx ON incidents (agency, created_at DESC)`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS agencies (id TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())`);
@@ -1002,7 +1003,7 @@ app.get('/api/incidents/trends', auth, async (req, res) => {
 app.get('/api/calendar.ics',auth,async(req,res)=>{ const aid=agencyOf(req); const meOnly=String(req.query.me||'')==='1'; let ics='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//EMSBoard//Calendar//EN\r\nCALSCALE:GREGORIAN\r\n'; const esc=(v)=>String(v||'').replace(/\n/g,' ').replace(/,/g,'\\,').replace(/;/g,'\\;'); const evs=filterAgency(events,aid); for(const e of evs){ const dt=(e.date||'').replace(/-/g,''); if(!dt) continue; const tm=(e.time||'09:00').replace(':','')+'00'; const dtstart = e.time==='All Day' ? dt : dt+'T'+tm; ics+=`BEGIN:VEVENT\r\nUID:event-${e.id}@emsboard\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z\r\nDTSTART:${dtstart}\r\nSUMMARY:${esc(e.title)}\r\nDESCRIPTION:${esc(e.notes)}\r\nEND:VEVENT\r\n`; } let myShifts=[]; try{ const _r=await pgPool.query('SELECT * FROM shifts WHERE agency=$1 ORDER BY date, time',[String(aid)]); myShifts=_r.rows.map(pgShiftToJson); }catch(e){ myShifts=filterAgency(shifts,aid); } if(meOnly){ myShifts=myShifts.filter(x=>String(x.userId)===String(req.user.id) || String(x.userName||'')===String(req.user.username) || String(x.username||'')===String(req.user.username)); } for(const sh of myShifts){ const dt=(sh.date||'').replace(/-/g,''); if(!dt) continue; const st=String(sh.startTime||sh.start||sh.time||'09:00').replace(':','')+'00'; const en=String(sh.endTime||sh.end||'17:00').replace(':','')+'00'; const title=esc(sh.title||sh.shift||'Shift')+' - '+esc(sh.userName||sh.username||''); ics+=`BEGIN:VEVENT\r\nUID:shift-${sh.id}@emsboard\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z\r\nDTSTART:${dt}T${st}\r\nDTEND:${dt}T${en}\r\nSUMMARY:${title}\r\nDESCRIPTION:${esc(sh.notes||sh.unit||'')}\r\nEND:VEVENT\r\n`; } ics+='END:VCALENDAR\r\n'; res.setHeader('Content-Type','text/calendar'); res.setHeader('Content-Disposition','attachment; filename="emsboard-calendar.ics"'); res.send(ics); }); app.get('/api/safety-message',auth,(req,res)=>res.json({ok:true,safetyMessage:getSafetyFor(agencyOf(req))}));
 app.put('/api/safety-message',auth,canPerm('dispatch.manage'),async(req,res)=>{
   const {text,level,requireAck}=req.body||{};
-  try{ const _t=String(text||'').trim().slice(0,500); if(_t){ const _aid=String(agencyOf(req)); await pgPool.query('UPDATE safety_messages SET cleared_at=NOW() WHERE agency=$1 AND cleared_at IS NULL',[_aid]); await pgPool.query('INSERT INTO safety_messages (agency,text,level,require_ack,posted_by,posted_by_name) VALUES ($1,$2,$3,$4,$5,$6)',[_aid,_t,String(level||'INFO').slice(0,10),requireAck!==false,req.user.username,((req.user.firstName||'')+' '+(req.user.lastName||'')).trim()||req.user.username]); } }catch(e){ console.log('safety history insert failed',e.message); }
+  try{ const _t=String(text||'').trim().slice(0,500); if(_t){ const _aid=String(agencyOf(req)); await pgPool.query('UPDATE safety_messages SET cleared_at=NOW() WHERE agency=$1 AND cleared_at IS NULL',[_aid]); await pgPool.query('INSERT INTO safety_messages (agency,text,level,require_ack,posted_by,posted_by_name) VALUES ($1,$2,$3,$4,$5,$6)',[_aid,_t,String(level||'INFO').slice(0,10),false,req.user.username,((req.user.firstName||'')+' '+(req.user.lastName||'')).trim()||req.user.username]); } }catch(e){ console.log('safety history insert failed',e.message); }
   const _sm={text:String(text||'').trim().slice(0,500),level:level||'INFO',updatedBy:req.user.username,updatedAt:new Date().toISOString(),agencyId:agencyOf(req)}; safetyMessagesByAgency[agencyOf(req)]=_sm; if(agencyOf(req)===DEFAULT_AGENCY_ID) safetyMessage=_sm;
   try{ createNotification('safety_message','Safety: '+(level||'INFO'), String(text).trim().slice(0,200), {target:'all', agencyId:agencyOf(req)}); }catch(e){} await saveData(); res.json({ok:true,msg:'Safety message updated',safetyMessage:_sm});
 });
@@ -1014,24 +1015,150 @@ app.get('/api/safety-messages',auth,async(req,res)=>{ try{
   const nm=u=>((u.firstName||'')+' '+(u.lastName||'')).trim()||u.username;
   const m=await pgPool.query('SELECT * FROM safety_messages WHERE agency=$1 ORDER BY posted_at DESC LIMIT 50',[aid]);
   const ids=m.rows.map(r=>r.id);
-  const rd=ids.length?await pgPool.query('SELECT message_id,username FROM safety_message_reads WHERE message_id=ANY($1::int[])',[ids]):{rows:[]};
-  const by={}; rd.rows.forEach(r=>{ (by[r.message_id]=by[r.message_id]||[]).push(r.username); });
-  const out=m.rows.map(r=>{ const who=by[r.id]||[]; const o={id:r.id,text:r.text,level:r.level,requireAck:r.require_ack,postedBy:r.posted_by_name||r.posted_by,postedAt:r.posted_at,active:!r.cleared_at,readCount:who.length,read:who.includes(me)}; if(isMgr&&r.require_ack) o.unread=roster.filter(u=>!who.includes(u.username)).map(nm); return o; });
-  res.json({ok:true,total:roster.length,messages:out});
+    const out=m.rows.map(r=>{ return {id:r.id,text:r.text,level:r.level,postedBy:r.posted_by_name||r.posted_by,postedAt:r.posted_at,active:!r.cleared_at}; });
+  res.json({ok:true,messages:out});
 }catch(e){ res.json({ok:false,msg:e.message}); } });
-app.get('/api/safety-messages/current',auth,async(req,res)=>{ try{
-  const r=await pgPool.query('SELECT id,require_ack FROM safety_messages WHERE agency=$1 AND cleared_at IS NULL ORDER BY posted_at DESC LIMIT 1',[String(agencyOf(req))]);
-  if(!r.rows.length) return res.json({ok:true,current:null});
-  const k=await pgPool.query('SELECT 1 FROM safety_message_reads WHERE message_id=$1 AND username=$2',[r.rows[0].id,String(req.user.username)]);
-  res.json({ok:true,current:{id:r.rows[0].id,requireAck:r.rows[0].require_ack,read:k.rows.length>0}});
+/* ---- Shift requests: trades, time off, pick-ups of open shifts ---- */
+const REQ_LABEL={TRADE:'Shift trade',TIME_OFF:'Time off',PICKUP:'Shift pick-up'};
+function reqToday(){ return new Date().toLocaleDateString('en-CA',{timeZone:APP_TZ}); }
+function reqIsMgr(u){ try{ return hasPerm(u,'dispatch.manage'); }catch(e){ return false; } }
+function reqName(u){ return ((u.firstName||'')+' '+(u.lastName||'')).trim()||u.username; }
+function reqRange(date,time){ const m=String(time||'').match(/(\d{1,2}):?(\d{2})\s*-\s*(\d{1,2}):?(\d{2})/); const d=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m||!d) return null; const day=Date.UTC(+d[1],+d[2]-1,+d[3])/86400000; const s=+m[1]*60+(+m[2]), e0=+m[3]*60+(+m[4]); return {s:day*1440+s, e:day*1440+(e0<=s?e0+1440:e0)}; }
+async function reqConflict(aid,userId,date,time,excludeIds){ const r0=reqRange(date,time); if(!r0) return null; const d=new Date(date+'T00:00:00Z'); const lo=new Date(d.getTime()-86400000).toISOString().slice(0,10), hi=new Date(d.getTime()+86400000).toISOString().slice(0,10); const q=await pgPool.query('SELECT id,unit,date,time FROM shifts WHERE agency=$1 AND user_id=$2 AND date>=$3 AND date<=$4',[String(aid),userId,lo,hi]); for(const x of q.rows){ if((excludeIds||[]).includes(x.id)) continue; const r1=reqRange(x.date,x.time); if(r1&&r0.s<r1.e&&r1.s<r0.e) return x; } return null; }
+function reqNotifyMgr(aid,title,body){ try{ createNotification('timeoff_request',title,body,{target:'coverage',agencyId:String(aid)}); }catch(e){} }
+function reqNotifyUser(aid,uid,title,body){ try{ if(uid!=null) createNotification('timeoff_request',title,body,{target:'user',targetUserId:uid,agencyId:String(aid)}); }catch(e){} }
+function reqFind(id){ return USERS.find(x=>String(x.id)===String(id)); }
+function reqShiftJson(r,p){ return r[p+'_unit']?{unit:r[p+'_unit'],date:r[p+'_date'],time:r[p+'_time'],type:r[p+'_type']}:null; }
+function reqToJson(r,me){ return {id:r.id,type:r.type,status:r.status,requesterId:r.requester_id,requesterName:r.requester_name||'',peerId:r.peer_id,peerName:r.peer_name||'',startDate:r.start_date||'',endDate:r.end_date||'',reason:r.reason||'',decidedBy:r.decided_by||'',decisionNote:r.decision_note||'',createdAt:r.created_at,mine:r.requester_id===me,shift:reqShiftJson(r,'s'),peerShift:reqShiftJson(r,'p')}; }
+const REQ_SELECT='SELECT r.*, s.unit s_unit, s.date s_date, s.time s_time, s.type s_type, p.unit p_unit, p.date p_date, p.time p_time, p.type p_type FROM shift_requests r LEFT JOIN shifts s ON s.id=r.shift_id LEFT JOIN shifts p ON p.id=r.peer_shift_id';
+app.get('/api/shift-requests',auth,async(req,res)=>{ try{
+  const aid=String(agencyOf(req)), me=req.user.id, mgr=reqIsMgr(req.user);
+  const q=await pgPool.query(REQ_SELECT+" WHERE r.agency_id=$1 AND r.created_at > now()-interval '90 days' ORDER BY r.created_at DESC LIMIT 300",[aid]);
+  const all=q.rows, J=r=>reqToJson(r,me);
+  const forMe=all.filter(r=>r.status==='PENDING_PEER'&&r.peer_id===me).map(J);
+  const mine=all.filter(r=>r.requester_id===me||(r.peer_id===me&&r.status!=='PENDING_PEER')).map(J);
+  const toApprove=mgr?all.filter(r=>r.status==='PENDING').map(J):[];
+  const history=mgr?all.filter(r=>['APPROVED','DENIED'].includes(r.status)&&r.requester_id!==me).slice(0,30).map(J):[];
+  res.json({ok:true,isManager:mgr,forMe,mine,toApprove,history});
 }catch(e){ res.json({ok:false,msg:e.message}); } });
-app.post('/api/safety-messages/:id/read',auth,async(req,res)=>{ try{
-  const id=parseInt(req.params.id,10); if(!id) return res.json({ok:false,msg:'Bad id'});
-  const chk=await pgPool.query('SELECT 1 FROM safety_messages WHERE id=$1 AND agency=$2',[id,String(agencyOf(req))]);
-  if(!chk.rows.length) return res.json({ok:false,msg:'Not found'});
-  await pgPool.query('INSERT INTO safety_message_reads (message_id,username,display_name) VALUES ($1,$2,$3) ON CONFLICT (message_id,username) DO NOTHING',[id,req.user.username,((req.user.firstName||'')+' '+(req.user.lastName||'')).trim()||req.user.username]);
-  res.json({ok:true});
+app.get('/api/shift-requests/shifts',auth,async(req,res)=>{ try{
+  const aid=String(agencyOf(req)), today=reqToday(), hi=new Date(Date.now()+60*86400000).toLocaleDateString('en-CA',{timeZone:APP_TZ});
+  const q=await pgPool.query('SELECT id,unit,date,time,type,user_id,crew FROM shifts WHERE agency=$1 AND date>=$2 AND date<=$3 ORDER BY date,time,unit',[aid,today,hi]);
+  const mine=[],open=[],others=[];
+  for(const x of q.rows){ const o={id:x.id,unit:x.unit,date:x.date,time:x.time,type:x.type,crew:x.crew||''}; if(x.user_id==null&&!String(x.crew||'').trim()) open.push(o); else if(x.user_id===req.user.id) mine.push(o); else if(x.user_id!=null) others.push(o); }
+  res.json({ok:true,mine,open,others});
 }catch(e){ res.json({ok:false,msg:e.message}); } });
+app.post('/api/shift-requests',auth,async(req,res)=>{ try{
+  const b=req.body||{}, type=String(b.type||'').toUpperCase(), aid=String(agencyOf(req)), me=req.user, today=reqToday(), myName=reqName(me);
+  const reason=String(b.reason||'').trim().slice(0,500), bad=m=>res.json({ok:false,msg:m});
+  const getShift=async id=>{ const n=parseInt(id,10); if(!n) return null; const r=await pgPool.query('SELECT * FROM shifts WHERE id=$1 AND agency=$2',[n,aid]); return r.rows[0]||null; };
+  const pending=async(col,id)=>(await pgPool.query("SELECT 1 FROM shift_requests WHERE "+col+"=$1 AND requester_id=$2 AND status IN ('PENDING_PEER','PENDING')",[id,me.id])).rows.length>0;
+  if(type==='TRADE'){
+    const a=await getShift(b.shiftId), c=await getShift(b.peerShiftId);
+    if(!a||!c) return bad('Pick both shifts');
+    if(a.user_id!==me.id) return bad('You can only give away your own shift');
+    if(c.user_id==null||c.user_id===me.id) return bad('Pick a shift that belongs to someone else');
+    if(a.date<today||c.date<today) return bad('Past shifts cannot be traded');
+    const peer=reqFind(c.user_id); if(!peer||peer.status==='inactive'||!inAgency(peer,aid)) return bad('That person is not available for trades');
+    if(await pending('shift_id',a.id)) return bad('You already have a pending request for that shift');
+    const c1=await reqConflict(aid,me.id,c.date,c.time,[a.id]); if(c1) return bad('You already work '+c1.unit+' '+c1.date+' '+c1.time+', which overlaps the shift you would take');
+    const c2=await reqConflict(aid,peer.id,a.date,a.time,[c.id]); if(c2) return bad(reqName(peer)+' already works a shift that overlaps yours');
+    await pgPool.query("INSERT INTO shift_requests (agency_id,type,status,requester_id,requester_name,peer_id,peer_name,shift_id,peer_shift_id,reason) VALUES ($1,'TRADE','PENDING_PEER',$2,$3,$4,$5,$6,$7,$8)",[aid,me.id,myName,peer.id,reqName(peer),a.id,c.id,reason]);
+    reqNotifyUser(aid,peer.id,'Trade request from '+myName,myName+' wants to swap '+a.unit+' '+a.date+' '+a.time+' for your '+c.unit+' '+c.date+' '+c.time+'. Open Shift requests to answer.');
+    return res.json({ok:true,msg:'Trade request sent to '+reqName(peer)+'.'});
+  }
+  if(type==='PICKUP'){
+    const s=await getShift(b.shiftId);
+    if(!s) return bad('Pick an open shift');
+    if(s.user_id!=null||String(s.crew||'').trim()) return bad('That shift is no longer open');
+    if(s.date<today) return bad('That shift is in the past');
+    if(await pending('shift_id',s.id)) return bad('You already asked for that shift');
+    const c1=await reqConflict(aid,me.id,s.date,s.time,[]); if(c1) return bad('You already work '+c1.unit+' '+c1.date+' '+c1.time+', which overlaps this shift');
+    await pgPool.query("INSERT INTO shift_requests (agency_id,type,status,requester_id,requester_name,shift_id,reason) VALUES ($1,'PICKUP','PENDING',$2,$3,$4,$5)",[aid,me.id,myName,s.id,reason]);
+    reqNotifyMgr(aid,'Pick-up request from '+myName,myName+' wants '+s.unit+' '+s.date+' '+s.time+'. Open Shift requests to approve.');
+    return res.json({ok:true,msg:'Pick-up request sent. A supervisor will review it.'});
+  }
+  if(type==='TIME_OFF'){
+    const sd=String(b.startDate||''), ed=String(b.endDate||b.startDate||''), re=/^\d{4}-\d{2}-\d{2}$/;
+    if(!re.test(sd)||!re.test(ed)) return bad('Pick the first and last day');
+    if(sd<today) return bad('Time off must start today or later');
+    if(ed<sd) return bad('The last day cannot be before the first day');
+    if((new Date(ed+'T00:00:00Z')-new Date(sd+'T00:00:00Z'))/86400000>60) return bad('Please keep a request to 60 days or less');
+    await pgPool.query("INSERT INTO shift_requests (agency_id,type,status,requester_id,requester_name,start_date,end_date,reason) VALUES ($1,'TIME_OFF','PENDING',$2,$3,$4,$5,$6)",[aid,me.id,myName,sd,ed,reason]);
+    reqNotifyMgr(aid,'Time-off request from '+myName,myName+' asks for '+sd+(ed!==sd?' to '+ed:'')+' off. Open Shift requests to review.');
+    return res.json({ok:true,msg:'Time-off request sent. A supervisor will review it.'});
+  }
+  return bad('Unknown request type');
+}catch(e){ console.error('[requests] create failed:',e.message); res.json({ok:false,msg:'Could not save the request'}); } });
+async function reqLoad(id,aid){ const r=await pgPool.query('SELECT * FROM shift_requests WHERE id=$1 AND agency_id=$2',[parseInt(id,10)||0,String(aid)]); return r.rows[0]||null; }
+app.post('/api/shift-requests/:id/respond',auth,async(req,res)=>{ try{
+  const aid=String(agencyOf(req)), r=await reqLoad(req.params.id,aid), accept=(req.body||{}).accept===true;
+  if(!r||r.type!=='TRADE'||r.peer_id!==req.user.id||r.status!=='PENDING_PEER') return res.json({ok:false,msg:'This request is not waiting for you'});
+  if(accept){
+    await pgPool.query("UPDATE shift_requests SET status='PENDING', peer_response='ACCEPTED' WHERE id=$1",[r.id]);
+    reqNotifyUser(aid,r.requester_id,'Trade accepted',r.peer_name+' accepted your trade. A supervisor still has to approve it.');
+    reqNotifyMgr(aid,'Trade waiting for approval',r.requester_name+' and '+r.peer_name+' agreed to swap shifts. Open Shift requests to approve.');
+    return res.json({ok:true,msg:'You accepted the trade. A supervisor will approve it.'});
+  }
+  await pgPool.query("UPDATE shift_requests SET status='DENIED', peer_response='DECLINED', decision_note='Declined by '||$2, decided_at=now() WHERE id=$1",[r.id,r.peer_name]);
+  reqNotifyUser(aid,r.requester_id,'Trade declined',r.peer_name+' declined your trade request.');
+  res.json({ok:true,msg:'You declined the trade.'});
+}catch(e){ res.json({ok:false,msg:e.message}); } });
+app.post('/api/shift-requests/:id/cancel',auth,async(req,res)=>{ try{
+  const aid=String(agencyOf(req)), r=await reqLoad(req.params.id,aid);
+  if(!r||r.requester_id!==req.user.id||!['PENDING_PEER','PENDING'].includes(r.status)) return res.json({ok:false,msg:'This request cannot be cancelled'});
+  await pgPool.query("UPDATE shift_requests SET status='CANCELLED', decided_at=now() WHERE id=$1",[r.id]);
+  res.json({ok:true,msg:'Request cancelled.'});
+}catch(e){ res.json({ok:false,msg:e.message}); } });
+const REQ_PERSON_SET='user_id=$2,user_name=$3,user_role=$4,home_base=$5,avatar_color=$6,crew=$7,crew_role=$8,is_guest=$9,guest_name=$10';
+app.post('/api/shift-requests/:id/decide',auth,async(req,res)=>{ try{
+  if(!reqIsMgr(req.user)) return res.status(403).json({ok:false,msg:'Only supervisors can decide requests'});
+  const aid=String(agencyOf(req)), r=await reqLoad(req.params.id,aid), approve=(req.body||{}).approve===true, note=String((req.body||{}).note||'').trim().slice(0,200), by=reqName(req.user);
+  if(!r||r.status!=='PENDING') return res.json({ok:false,msg:'This request is not waiting for a decision'});
+  const label=REQ_LABEL[r.type]||'Request';
+  if(!approve){
+    await pgPool.query("UPDATE shift_requests SET status='DENIED', decided_by=$2, decided_at=now(), decision_note=$3 WHERE id=$1",[r.id,by,note]);
+    reqNotifyUser(aid,r.requester_id,label+' denied',(note?note:'A supervisor denied your request.'));
+    if(r.type==='TRADE') reqNotifyUser(aid,r.peer_id,'Trade denied','The trade with '+r.requester_name+' was not approved.');
+    return res.json({ok:true,msg:'Request denied.'});
+  }
+  let msg='Approved.';
+  if(r.type==='TRADE'){
+    const cl=await pgPool.connect();
+    try{
+      await cl.query('BEGIN');
+      const rows=(await cl.query('SELECT * FROM shifts WHERE id=ANY($1::int[]) AND agency=$2 FOR UPDATE',[[r.shift_id,r.peer_shift_id],aid])).rows;
+      const A=rows.find(x=>x.id===r.shift_id), B=rows.find(x=>x.id===r.peer_shift_id);
+      if(!A||!B||A.user_id!==r.requester_id||B.user_id!==r.peer_id) throw new Error('One of the shifts has changed since this was requested');
+      const c1=await reqConflict(aid,r.requester_id,B.date,B.time,[A.id,B.id]); if(c1) throw new Error(r.requester_name+' already works a shift that overlaps');
+      const c2=await reqConflict(aid,r.peer_id,A.date,A.time,[A.id,B.id]); if(c2) throw new Error(r.peer_name+' already works a shift that overlaps');
+      const f=x=>[x.user_id,x.user_name,x.user_role,x.home_base,x.avatar_color,x.crew,x.crew_role,x.is_guest,x.guest_name];
+      await cl.query('UPDATE shifts SET '+REQ_PERSON_SET+' WHERE id=$1',[A.id].concat(f(B)));
+      await cl.query('UPDATE shifts SET '+REQ_PERSON_SET+' WHERE id=$1',[B.id].concat(f(A)));
+      await cl.query('COMMIT');
+    }catch(e){ await cl.query('ROLLBACK').catch(()=>{}); return res.json({ok:false,msg:e.message}); }
+    finally{ cl.release(); }
+    msg='Trade approved. The two shifts have been swapped.';
+  } else if(r.type==='PICKUP'){
+    const u=reqFind(r.requester_id); if(!u||u.status==='inactive') return res.json({ok:false,msg:'That person is not active'});
+    const sh=(await pgPool.query('SELECT * FROM shifts WHERE id=$1 AND agency=$2',[r.shift_id,aid])).rows[0];
+    if(!sh) return res.json({ok:false,msg:'The shift no longer exists'});
+    const c1=await reqConflict(aid,u.id,sh.date,sh.time,[]); if(c1) return res.json({ok:false,msg:reqName(u)+' already works a shift that overlaps'});
+    const up=await pgPool.query("UPDATE shifts SET "+REQ_PERSON_SET+" WHERE id=$1 AND agency=$11 AND user_id IS NULL AND COALESCE(crew,'')=''",[r.shift_id,u.id,u.username,u.role,u.home_base||'',u.avatar_color||'#0084FF',reqName(u),'',false,'',aid]);
+    if(!up.rowCount) return res.json({ok:false,msg:'That shift has already been filled'});
+    const others=await pgPool.query("UPDATE shift_requests SET status='DENIED', decided_by=$3, decided_at=now(), decision_note='The shift was filled by '||$4 WHERE shift_id=$1 AND type='PICKUP' AND status='PENDING' AND id<>$2 RETURNING requester_id",[r.shift_id,r.id,by,r.requester_name]);
+    others.rows.forEach(o=>reqNotifyUser(aid,o.requester_id,'Pick-up not approved','That open shift was given to someone else.'));
+    msg='Pick-up approved. '+reqName(u)+' is now on the shift.';
+  } else if(r.type==='TIME_OFF'){
+    const up=await pgPool.query("UPDATE shifts SET user_id=NULL,user_name='',user_role='',home_base='',avatar_color='#64748b',crew='',crew_role='',is_guest=false,guest_name='' WHERE agency=$1 AND user_id=$2 AND date>=$3 AND date<=$4",[aid,r.requester_id,r.start_date,r.end_date]);
+    msg='Time off approved. '+up.rowCount+' shift'+(up.rowCount===1?' is':'s are')+' now open.';
+    try{ await checkCoverage(aid); }catch(e){}
+  }
+  await pgPool.query("UPDATE shift_requests SET status='APPROVED', decided_by=$2, decided_at=now(), decision_note=$3 WHERE id=$1",[r.id,by,note]);
+  reqNotifyUser(aid,r.requester_id,label+' approved',(note?note+' - ':'')+(r.type==='TIME_OFF'?'Your time off was approved.':'Your request was approved.'));
+  if(r.type==='TRADE') reqNotifyUser(aid,r.peer_id,'Trade approved','Your trade with '+r.requester_name+' was approved.');
+  res.json({ok:true,msg:msg});
+}catch(e){ console.error('[requests] decide failed:',e.message); res.json({ok:false,msg:e.message}); } });
 app.get('/api/people',auth,(req,res)=>{ const list=filterAgency(USERS,agencyOf(req)).filter(u=>(u.status||'active')==='active'); res.json({ok:true,users:list.filter(u=>!isHiddenUser(u)).map(u=>publicUser(req.user,u))}); });
 const HIDDEN_USERNAMES=[];
 function isHiddenUser(u){ if(!u) return false; if(u.hidden===true) return true; if(u.hidden===false) return false; return HIDDEN_USERNAMES.indexOf(String(u.username||'').toLowerCase())>-1; }
@@ -1052,7 +1179,7 @@ app.delete('/api/users/:id',auth,requirePerm('users.manage'),async(req,res)=>{
   // users.manage admins can delete cross-agency users
   if(i===-1) return res.json({ok:false,msg:'Not found'}); if(!isSuperAdmin(req.user) && !inAgency(USERS[i],agencyOf(req))) return res.json({ok:false,msg:'Not your agency user'});
   if(USERS[i].username===req.user.username) return res.json({ok:false,msg:'Cannot delete yourself'}); if(String(USERS[i].role||'').toLowerCase()==='admin' && !isSuperAdmin(req.user)) return res.json({ok:false,msg:'Only a Site Admin can delete a Site Admin'}); if(String(USERS[i].role||'').toLowerCase()==='agency_admin' && !['admin','agency_admin'].includes(String(req.user.role||'').toLowerCase())) return res.json({ok:false,msg:'Only an Agency Admin or Site Admin can delete an Agency Admin'});
-  const d=USERS.splice(i,1)[0]; auditLog(req.user, 'user.deleted', d.username, { id: d.id, role: d.role }); await saveData(); res.json({ok:true,msg:`Deleted ${d.username}`});
+  const d=USERS.splice(i,1)[0]; auditLog(req.user, 'user.deleted', d.username, { id: d.id, role: d.role }); try{ await pgPool.query('DELETE FROM users WHERE id=$1',[d.id]); }catch(e){ console.error('[users] delete from table failed:',e.message); } await saveData(); res.json({ok:true,msg:`Deleted ${d.username}`});
 });
 app.put('/api/users/:id',auth,requirePerm('users.manage'),async(req,res)=>{
   try{
@@ -1272,6 +1399,13 @@ app.post('/api/shifts/batch',auth,canPerm('dispatch.manage'),async(req,res)=>{
   const crew = Array.isArray(b.crew) ? b.crew : [];
   const _extra = {shiftGroup:safeStr(b.shiftGroup), crewTeam:safeStr(b.crewTeam)||safeStr(b.team)||safeStr(b.crewName), location:safeStr(b.location), room:safeStr(b.room), status:safeStr(b.status), instructor:safeStr(b.instructor), attendees:safeStr(b.attendees), priority:safeStr(b.priority), assignedTo:safeStr(b.assignedTo)||safeStr(b.assigned), assigned:safeStr(b.assignedTo)||safeStr(b.assigned), notes:safeStr(b.notes)||safeStr(b.description), description:safeStr(b.notes)||safeStr(b.description)};
   if(!unit) return res.json({ok:false,msg:'Unit required'});
+  if(b.open===true && !crew.length){
+    try{
+      const _o = await pgInsertShift(Object.assign({agencyId:agencyOf(req),unit,time,type,date,crew:'',userId:null,userName:'',userRole:'',home_base:'',avatar_color:'#64748b',crewRole:'',isGuest:false,guestName:''},_extra));
+      try{ const _ed=!!b.edit; createNotification(_ed?'shift_changed':'shift_posted',(_ed?'Shift Updated: ':'New Shift: ')+unit+' - '+date, 'OPEN - needs crew - '+time+' ('+type+')', {target:'admins', relatedId:_o.id, agencyId:_o.agencyId||agencyOf(req)}); }catch(e){}
+      return res.json({ok:true,msg:'Open shift added'});
+    }catch(e){ console.error('open shift error:', e.message); return res.json({ok:false,msg:'Could not save shift: '+e.message}); }
+  }
   if(!crew.length) return res.json({ok:false,msg:'Pick a crew member'});
   const min = type==='WHEELCHAIR' ? 1 : 2;
   const systemCount = crew.filter(c=>c && c.userId!==undefined && c.userId!==null && String(c.userId)!=='').length;

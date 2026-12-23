@@ -338,7 +338,7 @@
     while(el&&el!==document.body&&el!==document.documentElement){
       if(el===h||h.contains(el)){ off=0; break; }
       var p=getComputedStyle(el).position;
-      if(p==='fixed'||p==='sticky'){ off=Math.max(0,Math.round(el.getBoundingClientRect().bottom)); break; }
+      if(p==='fixed'||p==='sticky'){ var rc=el.getBoundingClientRect(); off=(rc.height>160)?0:Math.max(0,Math.round(rc.bottom)); break; }
       el=el.parentElement;
     }
     h.style.top=off+'px';

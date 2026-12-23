@@ -299,7 +299,7 @@ async function loadData() {
  return order.map(function(k) { return map[k]; });
 }
 function shiftCard(g) {
- var crewStr = g.members.map(function(m) { return safe(m.crew) + (m.crewRole ? ' (' + safe(m.crewRole) + ')' : ''); }).join(', ');
+ var crewStr = g.members.map(function(m) { return safe(m.crew) + (m.crewRole ? ' (' + safe(m.crewRole) + ')' : ''); }).join(', ') || '<span style="color:#FFC24D;font-weight:700">OPEN - needs crew</span>';
  var dLbl = !g.date ? '' : (g.date === tvToday ? 'Today' : new Date(g.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })); return '<div class="shift"><b>' + safe(g.unit) + '</b>' + (window.shiftBadge ? window.shiftBadge(g) : '') + (dLbl ? ' <small style="color:#FFD100">' + dLbl + '</small>' : '') + '<br><small>' + crewStr + '</small><br><small style="color:#B0C4DE">' + safe(g.time) + '</small></div>';
 }
  var ambHTML = groupShiftsTV(ambShifts).map(shiftCard).join('') || '<div style="color:#B0C4DE">No ambulance crews</div>';
