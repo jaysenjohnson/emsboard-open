@@ -47,9 +47,10 @@ function mob(){ if(g('msgBtn')) return; var mn=g('avatarMenu'); if(!mn||g('incMe
  var ref=mn.children[1]||mn.firstElementChild, mb=document.createElement('button'); mb.type='button'; mb.id='incMenuBtn'; mb.setAttribute('style',ref?ref.getAttribute('style'):'');
  mb.textContent='\uD83D\uDEA8 Report an incident'; mb.onclick=function(){ if(window.closeAvatarMenu) window.closeAvatarMenu(); INC.open(); }; mn.insertBefore(mb,mn.children[2]||null); }
 var OFF=false;
-function upd(){ var b=g('incHdrBtn'), w=b&&b.parentElement; if(w){ if(w.dataset.d===undefined) w.dataset.d=w.style.display; w.style.display=OFF?'none':w.dataset.d; } var m=g('incMenuBtn'); if(m) m.style.display=OFF?'none':'block'; }
+function upd(){ var b=g('incHdrBtn'), w=b&&b.parentElement; if(w){ if(w.dataset.d===undefined) w.dataset.d=w.style.display; w.style.display=OFF?'none':w.dataset.d; } var m=g('incMenuBtn'); if(m) m.style.display=OFF?'none':'block'; var l=g('incLogBtn'); if(l) l.style.display=OFF?'none':'block'; }
 function chk(){ if(!tok()) return; fetch('/api/features',{headers:{Authorization:'Bearer '+tok()}}).then(function(r){ return r.json(); }).then(function(j){ OFF=((j&&j.disabled)||[]).indexOf('safety')>=0; upd(); }).catch(function(){}); }
 if(typeof window.applyFeatureToggles==='function'){ var _af=window.applyFeatureToggles; window.applyFeatureToggles=function(){ var r=_af.apply(this,arguments); try{ OFF=(window._disabledFeatures||[]).indexOf('safety')>=0; upd(); }catch(e){} return r; }; }
-setTimeout(chk,800); setInterval(chk,60000);
+function mob2(){ if(g('msgBtn')) return; var mn=g('avatarMenu'), rep=g('incMenuBtn'); if(!mn||!rep||g('incLogBtn')) return; var bt=document.createElement('button'); bt.id='incLogBtn'; bt.className=rep.className; bt.setAttribute('style',rep.getAttribute('style')||''); bt.textContent='\uD83D\uDCCB Incident log'; bt.onclick=function(){ if(window.closeAvatarMenu) window.closeAvatarMenu(); if(window.SAFETY) SAFETY.open(); }; mn.insertBefore(bt,rep.nextSibling); if(OFF) bt.style.display='none'; }
+setTimeout(mob2,300); setTimeout(mob2,1800); setTimeout(chk,800); setInterval(chk,60000);
 pill(); mob(); setTimeout(function(){ pill(); mob(); },1500);
 })();
