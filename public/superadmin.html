@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html><head><script src="authkey.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EMSBoard | Seconds Matter. So Do Crews.</title>
 <style>body{font-family:system-ui;margin:0;background:#f1f5f9}.wrap{max-width:1000px;margin:auto;padding:20px}.card{background:#fff;border-radius:14px;padding:16px;margin:14px 0}input,select{padding:10px;border:1px solid #ccc;border-radius:8px;margin:4px}button{background:#0a1628;color:#fff;border:0;padding:10px 14px;border-radius:8px;font-weight:700;cursor:pointer}.gold{background:#FFD100;color:#111}.red{background:#C1272D}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}</style><meta name="format-detection" content="telephone=no,email=no,address=no"><style>a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}</style>
 </head>
@@ -11,15 +11,15 @@
 <select id="plan"><option value="starter">Starter $149 / 50</option><option value="pro">Pro $249 / 150</option></select><br>
 <input id="adminUsername" placeholder="Admin username"><input id="adminFirstName" placeholder="Admin first"><input id="adminLastName" placeholder="Admin last"><input id="billingEmail" placeholder="Billing email">
 <button class="gold" onclick="createAgency()">Create Agency + Admin</button><div id="cmsg"></div></div>
-<button onclick="localStorage.removeItem('als_token');location.reload()">Logout</button></div></div>
+<button onclick="localStorage.removeItem('emsboard_token');location.reload()">Logout</button></div></div>
 <script>
-function tok(){return localStorage.getItem('als_token')}
+function tok(){return localStorage.getItem('emsboard_token')}
 async function api(p,o){o=o||{};o.headers=Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+tok()},o.headers||{});var r=await fetch(p,o);return r.json()}
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 async function login(){var d=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value,password:pw.value})}).then(r=>r.json());
-if(!d.ok){lmsg.textContent=d.msg;return} if(!d.user.isSuperAdmin){lmsg.textContent='Not super admin';return} localStorage.setItem('als_token',d.token);init()}
+if(!d.ok){lmsg.textContent=d.msg;return} if(!d.user.isSuperAdmin){lmsg.textContent='Not super admin';return} localStorage.setItem('emsboard_token',d.token);init()}
 async function init(){if(!tok()){loginEl();return} var me=await api('/api/users/me'); var user=me.user||me;
-if(!(user.isSuperAdmin||user.role==='admin')){loginEl();lmsg.textContent='Login as super admin ('+(user.username||'no user')+')';return}
+if(!(user.isSuperAdmin)){loginEl();lmsg.textContent='Login as super admin ('+(user.username||'no user')+')';return}
 document.getElementById('login').style.display='none';document.getElementById('app').style.display='block';load()}
 function loginEl(){document.getElementById('login').style.display='block'}
 async function load(){var r=await api('/api/superadmin/access-requests');var a=await api('/api/superadmin/agencies');

@@ -6,8 +6,8 @@ if(!document.getElementById('sfCss')){var st=document.createElement('style');st.
 var F='all',OPEN=null,PEOPLE=null;
 function g(i){return document.getElementById(i);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function H(j){var t=(window.getToken&&window.getToken())||localStorage.getItem('als_token')||'';var h={Authorization:'Bearer '+t};if(j)h['Content-Type']='application/json';return h;}
-function jwt(){try{var t=(window.getToken&&window.getToken())||localStorage.getItem('als_token')||'';return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));}catch(e){return {};}}
+function H(j){var t=(window.getToken&&window.getToken())||localStorage.getItem('emsboard_token')||'';var h={Authorization:'Bearer '+t};if(j)h['Content-Type']='application/json';return h;}
+function jwt(){try{var t=(window.getToken&&window.getToken())||localStorage.getItem('emsboard_token')||'';return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));}catch(e){return {};}}
 function me(){var u={};try{u=(typeof getUser==='function'&&getUser())||{};}catch(e){}return u.role?u:jwt();}
 function canManage(){return ['admin','agency_admin','supervisor'].indexOf(String(me().role||'').toLowerCase())>-1;}
 function fmt(s){try{return new Date(s).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){return '';}}
@@ -46,7 +46,7 @@ render();}catch(e){}};
 setInterval(function(){var l=g('incidentList');if(l&&l.getClientRects().length&&OPEN===null&&!document.hidden)window.loadIncidents();},30000);
 
 var LV={INFO:['#12304F','#7FB8FF'],WARNING:['#3A2A0C','#FFC24D'],ALERT:['#3A1418','#FF8A8F']},MSG=null,WHO=null,EARL=false,CUR=null,LOADED=false,TM=null;
-function tokOK(){return !!((window.getToken&&window.getToken())||localStorage.getItem('als_token'));}
+function tokOK(){return !!((window.getToken&&window.getToken())||localStorage.getItem('emsboard_token'));}
 function canPost(){return ['admin','agency_admin','dispatcher','supervisor'].indexOf(String(me().role||'').toLowerCase())>-1;}
 function curLoad(){ if(!tokOK())return; fetch('/api/safety-messages/current',{headers:H()}).then(function(r){return r.json();}).then(function(d){ if(d&&d.ok){LOADED=true;CUR=d.current;inject();} }).catch(function(){}); }
 function inject(){ document.querySelectorAll('.safety-banner').forEach(function(b){ var old=b.querySelector('.sf-ack'); var show=CUR&&CUR.requireAck&&!CUR.read&&b.getClientRects().length>0; if(!show){ if(old)old.remove(); return; } if(old)return; var tg=b.querySelector('div[style*="flex:1"]')||b, bt=document.createElement('button'); bt.type='button'; bt.className='sf-ack'; bt.textContent='Mark as read'; bt.setAttribute('style','display:block;margin-top:8px;background:#fff;color:#0A1628;border:0;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer'); bt.onclick=function(e){ e.stopPropagation(); ack(CUR.id); }; tg.appendChild(bt); }); }

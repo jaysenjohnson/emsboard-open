@@ -1,0 +1,183 @@
+/* EMSBoard v2 - pass A: shell + dark theme. Everything scoped to html.v2 */
+html.v2{
+  --v2-bg:#0B1622; --v2-surface:#101E2E; --v2-surface2:#142538; --v2-border:#1F3349;
+  --v2-text:#E8EEF5; --v2-muted:#8FA3B8; --v2-nav:#0B1B2B; --v2-nav-active:#1B3A5C;
+  --v2-radius:12px; --v2-sidebar:224px;
+}
+html.v2 body{background:var(--v2-bg);color:var(--v2-text);font-family:Inter,-apple-system,'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+
+/* Header: slim navy bar, agency color as a top line */
+html.v2 header{background:var(--v2-nav);padding:8px 20px;border-bottom:1px solid var(--v2-border);box-shadow:inset 0 3px 0 var(--agency-primary,#C1272D)}
+html.v2 #headerAgencyLogo{height:44px!important}
+html.v2 .logo-title{font-size:19px!important;letter-spacing:.5px!important}
+html.v2 .logo-sub{font-size:10px!important;opacity:.7!important}
+
+/* Layout: sidebar + content */
+html.v2 .container{max-width:none;padding:20px 0 40px;display:grid;grid-template-columns:var(--v2-sidebar) minmax(0,1fr);column-gap:0;
+  background:linear-gradient(90deg,var(--v2-nav) var(--v2-sidebar),var(--v2-border) var(--v2-sidebar),var(--v2-border) calc(var(--v2-sidebar) + 1px),transparent calc(var(--v2-sidebar) + 1px));
+  margin-top:-20px;padding-top:20px}
+html.v2 .container>*{grid-column:2;min-width:0;margin-left:28px;margin-right:28px}
+html.v2 .container>.tabs{grid-column:1;grid-row:1 / span 40;margin:0;position:sticky;top:76px;align-self:start;
+  display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:0 12px}
+
+html.v2 .tab{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:transparent;color:var(--v2-muted);font-size:14px;font-weight:600;border:0;transition:background .15s,color .15s}
+html.v2 .tab:hover{background:rgba(255,255,255,.06);color:var(--v2-text)}
+html.v2 .tab.active{background:var(--v2-nav-active);color:#fff}
+html.v2 .tab .v2ico{display:inline-flex;width:18px;height:18px;flex:0 0 18px}
+html.v2 .tab .v2ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Cards, inputs, buttons */
+html.v2 .card{background:var(--v2-surface);border:1px solid var(--v2-border);border-radius:var(--v2-radius);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+html.v2 .card h2{font-size:15px;font-weight:700;letter-spacing:0;color:var(--v2-text)}
+html.v2 input,html.v2 select,html.v2 textarea{background:#0F1C2B;border:1px solid var(--v2-border);color:var(--v2-text);border-radius:8px}
+html.v2 input:focus,html.v2 select:focus,html.v2 textarea:focus{outline:2px solid color-mix(in srgb,var(--agency-primary,#2F6BFF) 60%,transparent);outline-offset:1px}
+html.v2 button{border-radius:8px;font-weight:700;transition:filter .15s}
+html.v2 button:hover{filter:brightness(1.1)}
+
+/* Narrow screens: sidebar becomes a scrolling tab strip */
+@media(max-width:900px){
+  html.v2 .container{display:block;background:none;margin-top:0;padding:12px 0}
+  html.v2 .container>*{margin-left:12px;margin-right:12px}
+  html.v2 .container>.tabs{position:static;flex-direction:row;overflow-x:auto;gap:6px;padding:0 0 10px;margin-bottom:8px}
+  html.v2 .tab{white-space:nowrap;background:var(--v2-surface2)}
+}
+
+/* ---- theme: light set + things that must stay navy in both themes ---- */
+html.v2 header{color:#fff}
+html.v2 .tab{color:#9FB3C8}
+html.v2 .tab:hover{color:#fff}
+html.v2[data-theme="light"]{--v2-bg:#F4F6F8;--v2-surface:#fff;--v2-surface2:#F1F4F8;--v2-border:#E3E8EE;--v2-text:#0F1D2B;--v2-muted:#5B6B7B;color-scheme:light}
+html.v2[data-theme="dark"]{color-scheme:dark}
+html.v2[data-theme="light"] .card{box-shadow:0 1px 2px rgba(16,24,40,.06)}
+html.v2[data-theme="light"] input,html.v2[data-theme="light"] select,html.v2[data-theme="light"] textarea{background:#fff;color:var(--v2-text);border-color:#D5DCE4}
+/* old hard-coded dark inline colors inside the page content */
+html.v2[data-theme="light"] .container [style*="background:#0A1628" i]:not(button),
+html.v2[data-theme="light"] .container [style*="background:#0f2340" i]:not(button),
+html.v2[data-theme="light"] .container [style*="background:#12233D" i]:not(button),
+html.v2[data-theme="light"] .container [style*="background:#132A4A" i]:not(button){background:var(--v2-surface2)!important}
+html.v2[data-theme="light"] .container [style*="solid #1E3A5F" i]{border-color:var(--v2-border)!important}
+html.v2[data-theme="light"] .container [style*="color:#B0C4DE" i]{color:var(--v2-muted)!important}
+html.v2[data-theme="light"] .container [style*="color:#fff" i]:not([style*="background"]):not(button){color:var(--v2-text)!important}
+/* theme picker inside the avatar menu */
+.v2-theme-row{display:flex;gap:6px;padding:10px 12px;border-top:1px solid #2A3F5F}
+.v2-theme-btn{flex:1;background:#1A3355!important;color:#fff!important;border:1px solid #2A3F5F!important;padding:6px 4px!important;font-size:12px!important;border-radius:6px!important}
+.v2-theme-btn.on{background:var(--agency-primary,#2F6BFF)!important;border-color:var(--agency-accent,#fff)!important}
+
+/* ---- round 2: sidebar alignment + light-mode fixes ---- */
+html.v2 .container>.tabs{align-items:stretch;justify-content:flex-start;padding-top:16px}
+html.v2 .tab{justify-content:flex-start;text-align:left}
+html.v2 .container{min-height:calc(100vh - 76px)}
+
+/* light: form fields must have dark text on a light box (old inline styles had white text) */
+html.v2[data-theme="light"] .container input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),
+html.v2[data-theme="light"] .container select,
+html.v2[data-theme="light"] .container textarea{background:#fff!important;color:var(--v2-text)!important;border:1px solid #D5DCE4!important;color-scheme:light!important}
+html.v2[data-theme="light"] .container ::placeholder{color:#8A98A8!important;opacity:1}
+
+/* light: road condition cards stay dark, so keep their text light */
+html.v2[data-theme="light"] .container #passes [style*="color:#fff" i]{color:#fff!important}
+html.v2[data-theme="light"] .container #passes [style*="color:#B0C4DE" i]{color:#B0C4DE!important}
+
+/* light: calendar (old rules use !important, so these are more specific) */
+html.v2[data-theme="light"] #tab-calendar .card{background:#fff!important;border:1px solid var(--v2-border)!important;color:var(--v2-text)}
+html.v2[data-theme="light"] .cal-day{background:#F7F9FB!important;border:1px solid var(--v2-border)!important;color:var(--v2-text)!important}
+html.v2[data-theme="light"] .cal-day:hover{background:#EEF3FE!important}
+html.v2[data-theme="light"] .cal-day.today,html.v2[data-theme="light"] .cal-day.is-today,html.v2[data-theme="light"] .cal-day.sel,html.v2[data-theme="light"] .cal-day.selected{background:#E6EEFF!important;border-color:var(--agency-primary,#2F6BFF)!important}
+html.v2[data-theme="light"] .cal-panel,html.v2[data-theme="light"] .cal-legend{background:#fff!important;border:1px solid var(--v2-border)!important;color:var(--v2-text)!important}
+html.v2[data-theme="light"] .cal-entry{border-bottom-color:var(--v2-border)!important}
+
+/* ---- round 3: calendar numbers, today cell ---- */
+html.v2[data-theme="light"] .cal-day b{color:var(--v2-text)!important}
+html.v2[data-theme="light"] .cal-day[style*="border:2px" i]{color:#fff!important}
+html.v2[data-theme="light"] .cal-day[style*="border:2px" i] b{color:#fff!important}
+
+/* ---- round 4: dashboard polish ---- */
+html.v2 #tab-dashboard>.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr)!important;gap:16px!important}
+html.v2 #tab-dashboard .card{padding:20px}
+html.v2 #tab-dashboard .card h2{margin:0 0 12px;font-size:15px}
+html.v2 #todayEvents,html.v2 #upcomingEvents{color:var(--v2-muted)}
+html.v2 #coverageBar{background:var(--v2-surface)!important;border:1px solid var(--v2-border)!important;border-radius:12px!important;font-size:13px!important;padding:12px 16px!important;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+@media(max-width:1100px){
+  html.v2 #tab-dashboard>.grid{grid-template-columns:minmax(0,1fr)!important}
+  html.v2 #tab-dashboard>.grid>.card{grid-row:auto!important}
+}
+/* road condition cards: surface cards, keep the colored left stripe */
+html.v2 #passes>*{background:var(--v2-surface2)!important;border-top:1px solid var(--v2-border)!important;border-right:1px solid var(--v2-border)!important;border-bottom:1px solid var(--v2-border)!important;border-radius:10px!important;color:var(--v2-text)}
+html.v2[data-theme="light"] .container #passes [style*="color:#fff" i]{color:var(--v2-text)!important}
+html.v2[data-theme="light"] .container #passes [style*="color:#B0C4DE" i]{color:var(--v2-muted)!important}
+/* light: gold section headings in crew assignments need more contrast */
+html.v2[data-theme="light"] #tab-dashboard [style*="color:#FFD100" i],
+html.v2[data-theme="light"] #tab-dashboard [style*="color:var(--agency-accent" i]{color:#B45309!important}
+
+/* ---- round 5: dashboard stat cards ---- */
+.v2-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 16px}
+.v2-stat{background:var(--v2-surface);border:1px solid var(--v2-border);border-radius:12px;padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.v2-stat .l{font-size:12px;color:var(--v2-muted);font-weight:600}
+.v2-stat .v{font-size:30px;font-weight:800;line-height:1.15;margin-top:4px;color:var(--v2-text)}
+.v2-stat .s{font-size:12px;margin-top:2px;color:var(--v2-muted)}
+.v2-stat .s.ok{color:#16A34A}.v2-stat .s.warn{color:#D97706}.v2-stat .s.bad{color:#D92D20}
+@media(max-width:900px){.v2-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---- round 6: spacing under the header ---- */
+html.v2 .container{margin-top:0;padding-top:20px}
+html.v2 .container>.tabs{padding-top:0}
+
+/* ---- round 7: Dispatch unit-status pill in light mode ---- */
+html.v2[data-theme="light"] #unitStatusSummary{background:#E8EEF5 !important;color:#0F1D2B !important;border:1px solid var(--v2-border) !important}
+
+/* ---- round 8: keep every tab panel in the content column; left-align sidebar items ---- */
+html.v2 .container>[id^="tab-"]{grid-column:2;min-width:0;max-width:100%}
+html.v2 #tab-training .grid{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+html.v2 .tabs .tab{justify-content:flex-start !important;text-align:left !important}
+
+/* ---- round 9: sidebar column, Training grid, CE link text in light mode ---- */
+html.v2 .container>.tabs{display:flex !important;flex-direction:column !important;flex-wrap:nowrap !important;align-items:stretch !important;justify-content:flex-start !important;gap:4px}
+html.v2 .container>.tabs .tab{display:flex !important;align-items:center;justify-content:flex-start !important;width:100% !important;box-sizing:border-box;text-align:left !important;margin:0 !important}
+html.v2 #tab-training .grid{grid-template-columns:repeat(3,minmax(0,1fr)) !important}
+@media (max-width:1100px){html.v2 #tab-training .grid{grid-template-columns:minmax(0,1fr) !important}}
+html.v2[data-theme="light"] #customTrainingLinks a,
+html.v2[data-theme="light"] #customTrainingLinks a *{color:#0F1D2B !important}
+html.v2[data-theme="light"] #customTrainingLinks a small,
+html.v2[data-theme="light"] #customTrainingLinks a span{color:#5B6B7B !important}
+
+/* ---- round 10: pop-up windows (all themes) ---- */
+html.v2 .modal{background:rgba(6,12,20,.62) !important;backdrop-filter:blur(2px)}
+html.v2 .modal-box,
+html.v2 #settingsModal .modal-box{background:var(--v2-surface) !important;color:var(--v2-text);border:1px solid var(--v2-border) !important;border-radius:16px !important;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+html.v2 #dayDetailsModal>div,html.v2 #profileViewModal>div{background:var(--v2-surface) !important;color:var(--v2-text);border:1px solid var(--v2-border) !important;border-radius:16px !important}
+html.v2 .modal-box h2,html.v2 .modal-box h3{color:var(--v2-text)}
+
+/* ---- pop-ups in light mode ---- */
+html.v2[data-theme="light"] .modal{background:rgba(15,29,43,.45) !important}
+html.v2[data-theme="light"] .modal-box,
+html.v2[data-theme="light"] #settingsModal .modal-box,
+html.v2[data-theme="light"] #dayDetailsModal>div,
+html.v2[data-theme="light"] #profileViewModal>div{box-shadow:0 24px 60px rgba(15,29,43,.22)}
+html.v2[data-theme="light"] .modal-box div[style*="background:#0" i],
+html.v2[data-theme="light"] .modal-box div[style*="background:#1" i],
+html.v2[data-theme="light"] .modal-box div[style*="background: #0" i],
+html.v2[data-theme="light"] .modal-box div[style*="background: #1" i],
+html.v2[data-theme="light"] .modal-box div[style*="background:rgba(" i],
+html.v2[data-theme="light"] .modal-box .card{background:var(--v2-surface2) !important;border-color:var(--v2-border) !important}
+html.v2[data-theme="light"] .modal-box [style*="color:#fff" i],
+html.v2[data-theme="light"] .modal-box [style*="color: #fff" i],
+html.v2[data-theme="light"] .modal-box [style*="color:#e" i],
+html.v2[data-theme="light"] .modal-box [style*="color:#d" i]{color:var(--v2-text) !important}
+html.v2[data-theme="light"] .modal-box [style*="color:#B0C4DE" i],
+html.v2[data-theme="light"] .modal-box [style*="color:#9" i],
+html.v2[data-theme="light"] .modal-box [style*="color:#a" i],
+html.v2[data-theme="light"] .modal-box [style*="color:#8" i]{color:var(--v2-muted) !important}
+html.v2[data-theme="light"] .modal-box input:not([type=checkbox]):not([type=radio]):not([type=color]),
+html.v2[data-theme="light"] .modal-box select,
+html.v2[data-theme="light"] .modal-box textarea{background:#fff !important;color:var(--v2-text) !important;border:1px solid #CBD5E1 !important}
+html.v2[data-theme="light"] .modal-box button.gray,
+html.v2[data-theme="light"] .modal-box button.ghost{background:#E8EEF5 !important;color:var(--v2-text) !important;border:1px solid var(--v2-border) !important}
+html.v2[data-theme="light"] .modal-box .fb-nav a,
+html.v2[data-theme="light"] .modal-box .fb-nav button,
+html.v2[data-theme="light"] .modal-box .fb-nav div{color:var(--v2-text) !important}
+html.v2[data-theme="light"] .modal-box h2,
+html.v2[data-theme="light"] .modal-box h3,
+html.v2[data-theme="light"] .modal-box label{color:var(--v2-text) !important}
+
+/* round 11: sticky header */
+html.v2 #app > header{position:sticky;top:0;z-index:60}

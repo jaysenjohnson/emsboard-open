@@ -1,5 +1,5 @@
 (function(){
-var MODE='mit', VER='1.0.0', YEAR='2026', HOLDER='Jaysen Johnson';
+var MODE='mit', VER='2.0.0', YEAR='2026', HOLDER='Jaysen Johnson';
 var A='style="color:#7FB7FF" target="_blank" rel="noopener"';
 var REPO='https://github.com/jaysenjohnson/emsboard-open';
 var LINE='&copy; '+YEAR+' '+HOLDER+(MODE==='mit'?'. MIT License.':'. All rights reserved.');

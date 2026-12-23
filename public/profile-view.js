@@ -1,6 +1,6 @@
 if(!window.__profileView){
 window.__profileView=true;
-function pvTok(){try{return (window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||''));}catch(e){return '';}}
+function pvTok(){try{return (window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||''));}catch(e){return '';}}
 function pvName(u){var n=((u.firstName||'')+' '+(u.lastName||'')).trim();return n||u.username||u.name||'User';}
 function pvInitials(u){u=u||{};var fn=(u.firstName||u.first_name||'').trim();var ln=(u.lastName||u.last_name||'').trim();if(fn&&ln)return (fn[0]+ln[0]).toUpperCase();var n=pvName(u).replace(/\(.*?\)/g,'').trim();var p=n.split(/\s+/).filter(Boolean);if(p.length>=2)return (p[0][0]+p[p.length-1][0]).toUpperCase();if(p.length===1)return p[0].slice(0,2).toUpperCase();return '?';}
 function pvPick(u){for(var i=1;i<arguments.length;i++){var v=u[arguments[i]];if(v!==undefined&&v!==null&&v!=='')return v;}return '';}
@@ -117,7 +117,7 @@ window.pvSetEditMode(true);
 };
 window.pvSaveProfile=async function(){
 var cur=window.__pvCurrent; if(!cur) return;
-function pvTok2(){try{return (window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||''));}catch(e){return '';}}
+function pvTok2(){try{return (window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||''));}catch(e){return '';}}
 var body={bio:document.getElementById('pvBioInput').value,home_base:document.getElementById('pvHomeInput').value,shift:document.getElementById('pvShiftInput').value,phone:document.getElementById('pvPhoneInput').value};
 try{var r=await fetch('/api/profile/me',{method:'PATCH',headers:{Authorization:'Bearer '+pvTok2(),'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();
 if(d.ok&&d.user){var u2=d.user; window.__pvCurrent.user=u2; document.getElementById('pvBio').textContent=u2.bio||'No bio yet.'; document.getElementById('pvHome').textContent=u2.home_base||'--'; document.getElementById('pvShift').textContent=u2.shift||'--'; document.getElementById('pvPhone').textContent=u2.phone||'--'; window.pvSetEditMode(false);}else{alert(d.msg||'Could not save');}}catch(e){alert('Could not save');}
@@ -150,7 +150,7 @@ var b=document.getElementById('pvBio'); if(b) b.focus();
 };
 window.pvSaveProfile=async function(){
 var cur=window.__pvCurrent; if(!cur) return;
-function pvTok2(){try{return (window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||''));}catch(e){return '';}}
+function pvTok2(){try{return (window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||''));}catch(e){return '';}}
 function pvTxt(id){var el=document.getElementById(id); if(!el) return ''; var t=el.textContent.trim(); if(t==='No bio yet.'||t==='--') return ''; return t;}
 var body={bio:pvTxt('pvBio'),home_base:pvTxt('pvHome'),shift:pvTxt('pvShift'),phone:pvTxt('pvPhone')};
 try{var r=await fetch('/api/profile/me',{method:'PATCH',headers:{Authorization:'Bearer '+pvTok2(),'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();
@@ -204,7 +204,7 @@ if(_oldShow){
 // Override Save to include email + handle verification
 window.pvSaveProfile=async function(){
 var cur=window.__pvCurrent; if(!cur) return;
-function pvTok2(){try{return (window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||''));}catch(e){return '';}}
+function pvTok2(){try{return (window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||''));}catch(e){return '';}}
 function pvTxt(id){var el=document.getElementById(id); if(!el) return ''; var t=el.textContent.trim(); if(t==='No bio yet.'||t==='--'||t==='Not set') return ''; return t;}
 var body={bio:pvTxt('pvBio'),home_base:pvTxt('pvHome'),shift:pvTxt('pvShift'),phone:pvTxt('pvPhone'),email:pvTxt('pvEmail')};
 try{var r=await fetch('/api/profile/me',{method:'PATCH',headers:{Authorization:'Bearer '+pvTok2(),'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();
@@ -265,7 +265,7 @@ window.pvGetMeId=function(){
     if(window.__pvMeId) return window.__pvMeId;
     if(window.currentUser && window.currentUser.id) return window.currentUser.id;
     if(window.__currentUser && window.__currentUser.id) return window.__currentUser.id;
-    var t=''; try{ t=(window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||'')); }catch(e){}
+    var t=''; try{ t=(window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||'')); }catch(e){}
     if(t){ var parts=t.split('.'); if(parts.length>=2){ var payload=JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/'))); if(payload && (payload.id||payload.userId)) return (payload.id||payload.userId); } }
   }catch(e){}
   return null;
@@ -297,7 +297,7 @@ if(_origShow && !window.__pvShowPatched){
 // --- NEW: open NEW profile by user id (for People cards) ---
 window.pvOpenUserById = async function(id){
   var tok = '';
-  try { tok = window.getToken ? window.getToken() : (window.__token || localStorage.getItem('als_token') || ''); } catch(e) {}
+  try { tok = window.getToken ? window.getToken() : (window.__token || localStorage.getItem('emsboard_token') || ''); } catch(e) {}
   try {
     var r = await fetch('/api/users/' + id, {headers: {Authorization: 'Bearer ' + tok}});
     if (r.ok) { var d = await r.json(); var u = d.user || d; if (u && u.username) { window.pvShow(u, false); return; } }
@@ -316,7 +316,7 @@ window.pvOpenUserById = async function(id){
     try{
       if(window.__pvMeId) return window.__pvMeId;
       if(window.currentUser && window.currentUser.id) return window.currentUser.id;
-      var t=''; try{ t=window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||''); }catch(e){}
+      var t=''; try{ t=window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||''); }catch(e){}
       if(t){ var p=t.split('.'); if(p.length>=2){ var pl=JSON.parse(atob(p[1].replace(/-/g,'+').replace(/_/g,'/'))); if(pl && (pl.id||pl.userId)) return (pl.id||pl.userId); } }
       var myName=''; try{ myName=localStorage.getItem('als_username')||localStorage.getItem('username')||''; }catch(e){}
       if(myName) return 'name:'+myName;
@@ -617,7 +617,7 @@ window.pvClearAdminOnClose=function(){ if(window.__pvCurrent) window.__pvCurrent
   sel.onchange=async function(){
    var cur=window.__pvCurrent; if(!cur||!cur.user) return;
    try{
-    var r=await fetch('/api/admin/users/'+cur.user.id,{method:'PATCH',headers:{Authorization:'Bearer '+(window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||'')),'Content-Type':'application/json'},body:JSON.stringify({position:sel.value})});
+    var r=await fetch('/api/admin/users/'+cur.user.id,{method:'PATCH',headers:{Authorization:'Bearer '+(window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||'')),'Content-Type':'application/json'},body:JSON.stringify({position:sel.value})});
     var d=await r.json();
     if(d.ok){ cur.user.position=sel.value; document.getElementById('pvPosition').textContent=sel.value; if(window.loadUsers) loadUsers(); }
     else alert(d.msg||'Could not save position');
@@ -672,7 +672,7 @@ window.pvClearAdminOnClose=function(){ if(window.__pvCurrent) window.__pvCurrent
  }
  async function save(){
   var body={privacy:{phone:document.getElementById('pvPrivPhone').value,email:document.getElementById('pvPrivEmail').value,wall:document.getElementById('pvPrivWall').value}};
-  try{ var r=await fetch('/api/profile/me',{method:'PATCH',headers:{Authorization:'Bearer '+(window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||'')),'Content-Type':'application/json'},body:JSON.stringify(body)});
+  try{ var r=await fetch('/api/profile/me',{method:'PATCH',headers:{Authorization:'Bearer '+(window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||'')),'Content-Type':'application/json'},body:JSON.stringify(body)});
    var d=await r.json(); var m=document.getElementById('pvPrivMsg');
    if(d.ok){ if(window.__pvCurrent) window.__pvCurrent.user.privacy=body.privacy; if(m){m.textContent='Privacy saved'; setTimeout(function(){m.textContent='';},2500);} }
    else if(m) m.textContent=d.msg||'Could not save';
@@ -736,7 +736,7 @@ window.pvClearAdminOnClose=function(){ if(window.__pvCurrent) window.__pvCurrent
  }
  async function save(key,val){
   var p=Object.assign({phone:'agency',email:'agency',wall:'agency'},cur()); p[key]=val;
-  try{ var r=await fetch('/api/profile/me',{method:'PATCH',headers:{Authorization:'Bearer '+(window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||'')),'Content-Type':'application/json'},body:JSON.stringify({privacy:p})});
+  try{ var r=await fetch('/api/profile/me',{method:'PATCH',headers:{Authorization:'Bearer '+(window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||'')),'Content-Type':'application/json'},body:JSON.stringify({privacy:p})});
    var d=await r.json();
    if(d.ok){ if(window.__pvCurrent) window.__pvCurrent.user.privacy=p;
     var card=document.getElementById('pvPrivacyCard'); if(card) build(card);
@@ -791,7 +791,7 @@ window.pvClearAdminOnClose=function(){ if(window.__pvCurrent) window.__pvCurrent
  }
  async function save(key,val){
   var p=cur(); p[key]=val;
-  try{ var r=await fetch('/api/profile/me',{method:'PATCH',headers:{Authorization:'Bearer '+(window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||'')),'Content-Type':'application/json'},body:JSON.stringify({privacy:p})});
+  try{ var r=await fetch('/api/profile/me',{method:'PATCH',headers:{Authorization:'Bearer '+(window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||'')),'Content-Type':'application/json'},body:JSON.stringify({privacy:p})});
    var d=await r.json();
    if(d.ok){ if(window.__pvCurrent) window.__pvCurrent.user.privacy=p; refresh(); }
    else alert(d.msg||'Could not save');
@@ -821,7 +821,7 @@ window.pvClearAdminOnClose=function(){ if(window.__pvCurrent) window.__pvCurrent
 (function(){
  function myId(){
   try{ if(window.__user&&window.__user.id!=null) return String(window.__user.id); }catch(e){}
-  try{ var t=(window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||'')); var p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+  try{ var t=(window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||'')); var p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
    var id=p.id!=null?p.id:(p.userId!=null?p.userId:p.sub); return id!=null?String(id):null; }catch(e){ return null; }
  }
  var _show=window.pvShow;
@@ -856,7 +856,7 @@ window.pvClearAdminOnClose=function(){ if(window.__pvCurrent) window.__pvCurrent
 // --- Fresh profile data on open (position/privacy not stale) ---
 (function(){
  var lastKey='';
- function tok(){ return window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||''); }
+ function tok(){ return window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||''); }
  setInterval(async function(){
   var m=document.getElementById('profileViewModal');
   var cur=window.__pvCurrent;
@@ -894,7 +894,7 @@ window.pvClearAdminOnClose=function(){ if(window.__pvCurrent) window.__pvCurrent
 
 // --- Route profile opens through window.pvShow (sync paint) ---
 (function(){
- function tok(){ return window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||''); }
+ function tok(){ return window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||''); }
  window.openMyProfileView=async function(){
   try{
    var r=await fetch('/api/profile/me',{headers:{Authorization:'Bearer '+tok()}});
@@ -935,7 +935,7 @@ window.pvClearAdminOnClose=function(){ if(window.__pvCurrent) window.__pvCurrent
 // --- Employment status (admin only) ---
 (function(){
  var OPTS=[['active','Active'],['suspended','Suspended'],['on_leave','On leave'],['terminated','Terminated'],['resigned','Resigned'],['retired','Retired']];
- function tok(){ return window.getToken?window.getToken():(window.__token||localStorage.getItem('als_token')||''); }
+ function tok(){ return window.getToken?window.getToken():(window.__token||localStorage.getItem('emsboard_token')||''); }
  function ensureCard(){
   if(document.getElementById('pvEmpCard')) return;
   var sh=document.getElementById('pvShift'); if(!sh||!sh.parentNode||!sh.parentNode.parentNode) return;

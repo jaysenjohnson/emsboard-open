@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en"><head><script src="authkey.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0A1628">
@@ -68,7 +68,7 @@ header{ align-items:center !important; }
 .logo span{color:var(--agency-accent,#FFD100)}
 .logo small{display:block;font-size:11px;font-weight:700;letter-spacing:2px;margin-top:2px}
 .logo{display:flex;align-items:center;gap:12px;line-height:1;}
-.logout = function(){ try{ localStorage.removeItem('als_token'); }
+.logout = function(){ try{ localStorage.removeItem('emsboard_token'); }
 .logout(); else showMsg('topMsg','Dashboard error: '+(d.msg||'unknown'),true); return; } cache=d; if(d.user){ user=d.user; window.__user=user; }
 .logo||'emsboard-logo.png'; if(el('agencyLogoInput')) el('agencyLogoInput').value=''; if(el('agencySaveBtn')) el('agencySaveBtn').textContent='Save Changes'; if(el('agencyCancelBtn')) el('agencyCancelBtn').style.display=''; var d=document.querySelector('#agenciesCard details'); if(d) d.open=true; if(el('agencyMsg')) showMsg('agencyMsg','Editing '+a.name+' - change what you need, then Save Changes',false); };
 window.cancelAgencyEdit = function(){ window.__editingAgency=null; if(el('newAgencyId')){ el('newAgencyId').value=''; el('newAgencyId').disabled=false; }
@@ -146,7 +146,7 @@ nav button{position:relative}
 </style>
 <style>[data-agency],[data-agency-logo]{visibility:hidden}</style>
 <meta name="format-detection" content="telephone=no,email=no,address=no"><style>a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}</style>
-</head>
+<link rel="stylesheet" href="m2.css?v=3"><script src="m2.js?v=5"></script></head>
 <body>
 <header id="appHeader"><div class="logo"><img id="headerAgencyLogo" data-agency-logo src="emsboard-logo.png" alt="Agency logo" style="height:40px;width:auto;vertical-align:middle;flex-shrink:0;"><div class="logo-text" style="display:flex;flex-direction:column;justify-content:center;line-height:1;gap:2px;"><div class="logo-title" style="font-size:18px;font-weight:800;letter-spacing:1px;line-height:1;white-space:nowrap;"><span data-agency="shortName">ALS</span> <span data-agency="city"></span></div><div class="logo-sub" style="font-size:9px;letter-spacing:1.5px;font-weight:700;opacity:0.9;line-height:1;white-space:nowrap;" id="hSub" data-agency="tagline">DISPATCH • OPERATIONS</div></div></div><button type="button" id="bellBtn" onclick="openNotifs()" style="background:transparent;border:none;color:#fff;padding:8px 10px;border-radius:8px;font-weight:700;flex-shrink:0;white-space:nowrap;position:relative;font-size:20px;line-height:1;">🔔<span id="bellBadge" style="display:none;position:absolute;top:2px;right:4px;background:#C1272D;color:#fff;font-size:10px;font-weight:800;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;padding:0 4px;">0</span></button><div id="avatarWrap" style="position:relative;flex-shrink:0;">
 <button type="button" id="avatarBtn" onclick="toggleAvatarMenu(event)" style="background:#fff;border:none;width:36px;height:36px;border-radius:50%;padding:0;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:800;color:#0a1628;font-size:14px;line-height:1;"><span id="headerAvatar">?</span></button>
@@ -156,9 +156,9 @@ nav button{position:relative}
 <button onclick="location.href='/?desktop=1'" style="display:block;width:100%;text-align:left;background:none;border:none;padding:12px 16px;font-size:15px;color:#111;border-top:1px solid #eee;font-weight:700;">🖥️ Desktop Site</button>
 <button onclick="doLogout()" style="display:block;width:100%;text-align:left;background:none;border:none;padding:12px 16px;font-size:15px;color:#C1272D;border-top:1px solid #eee;font-weight:700;">🚪 Log Out</button>
 </div></div></header>
-<script>try{var _b=JSON.parse(localStorage.getItem('als_branding')||'null');if(_b&&localStorage.getItem('als_token')){document.querySelectorAll('[data-agency="shortName"]').forEach(function(el){el.textContent=_b.shortName||_b.name||el.textContent;});document.querySelectorAll('[data-agency="city"]').forEach(function(el){el.textContent=_b.city||'';});document.querySelectorAll('[data-agency="tagline"]').forEach(function(el){el.textContent=_b.tagline||'DISPATCH \u2022 OPERATIONS';});if(_b.logo)document.querySelectorAll('[data-agency-logo]').forEach(function(el){el.src=_b.logo;});if(_b.accent)document.documentElement.style.setProperty('--agency-accent',_b.accent);if(_b.primary)document.documentElement.style.setProperty('--agency-primary',_b.primary);if(_b.name)document.title=localStorage.getItem('als_token')?_b.name+' | Powered by EMSBoard':'EMSBoard | Seconds Matter. So Do Crews.';document.querySelectorAll('[data-agency],[data-agency-logo]').forEach(function(el){el.style.visibility='visible';});}}catch(e){}setTimeout(function(){document.querySelectorAll('[data-agency],[data-agency-logo]').forEach(function(el){el.style.visibility='visible';});},2000);</script>
+<script>try{var _b=JSON.parse(localStorage.getItem('als_branding')||'null');if(_b&&localStorage.getItem('emsboard_token')){document.querySelectorAll('[data-agency="shortName"]').forEach(function(el){el.textContent=_b.shortName||_b.name||el.textContent;});document.querySelectorAll('[data-agency="city"]').forEach(function(el){el.textContent=_b.city||'';});document.querySelectorAll('[data-agency="tagline"]').forEach(function(el){el.textContent=_b.tagline||'DISPATCH \u2022 OPERATIONS';});if(_b.logo)document.querySelectorAll('[data-agency-logo]').forEach(function(el){el.src=_b.logo;});if(_b.accent)document.documentElement.style.setProperty('--agency-accent',_b.accent);if(_b.primary)document.documentElement.style.setProperty('--agency-primary',_b.primary);if(_b.name)document.title=localStorage.getItem('emsboard_token')?_b.name+' | Powered by EMSBoard':'EMSBoard | Seconds Matter. So Do Crews.';document.querySelectorAll('[data-agency],[data-agency-logo]').forEach(function(el){el.style.visibility='visible';});}}catch(e){}setTimeout(function(){document.querySelectorAll('[data-agency],[data-agency-logo]').forEach(function(el){el.style.visibility='visible';});},2000);</script>
 <main>
-<section id="tab-login"><div class="card"><img src="emsboard-logo.png" alt="EMSBoard" style="width:100%;max-width:320px;height:auto;display:block;margin:0 auto 16px;border-radius:12px"><input id="liUser" placeholder="Username"><input id="liPass" type="password" placeholder="Password"><button class="big" onclick="doLogin()">LOGIN</button><div class="muted" id="liErr" style="margin-top:8px"></div><div class="login-links"><a href="/mobile">Mobile View →</a> • <a href="/tv">TV Mode →</a><br><a href="javascript:localStorage.removeItem('als_token');location.reload()">Clear saved login & reload</a></div></div></section>
+<section id="tab-login"><div class="card"><img src="emsboard-logo.png" alt="EMSBoard" style="width:100%;max-width:320px;height:auto;display:block;margin:0 auto 16px;border-radius:12px"><input id="liUser" placeholder="Username"><input id="liPass" type="password" placeholder="Password"><button class="big" onclick="doLogin()">LOGIN</button><div class="muted" id="liErr" style="margin-top:8px"></div><div class="login-links"><a href="/mobile">Mobile View →</a><br><a href="javascript:localStorage.removeItem('emsboard_token');location.reload()">Clear saved login & reload</a></div></div></section>
 <section id="tab-board" class="hidden"><div id="board"></div></section>
 <section id="tab-shifts" class="hidden"><div id="shifts"></div></section>
 <section id="tab-messages" class="hidden"><div id="msgs"></div></section>
@@ -173,7 +173,7 @@ nav button{position:relative}
 <script>
 window.applyBranding=function(a){ if(!a||!a.name) return; try{ if(a.timezone)window.__TZ=a.timezone; if(a.id)window.__AGENCY_ID=a.id; localStorage.setItem('als_agency_id',a.id||''); localStorage.setItem('als_branding',JSON.stringify({id:a.id,name:a.name,shortName:a.shortName,city:a.city,tagline:a.tagline,fullName:a.fullName,logo:a.logo,accent:a.accent||a.accentColor||a.accent_color||a.brandColor||a.secondary||(a.colors&&a.colors.accent)||(a.theme&&a.theme.accent),primary:a.primary||a.primaryColor||a.primary_color||a.color||a.mainColor||(a.colors&&a.colors.primary)||(a.theme&&a.theme.primary)})); }catch(e){}
 
-    document.title=localStorage.getItem('als_token')?a.name+' | Powered by EMSBoard':'EMSBoard | Seconds Matter. So Do Crews.';
+    document.title=localStorage.getItem('emsboard_token')?a.name+' | Powered by EMSBoard':'EMSBoard | Seconds Matter. So Do Crews.';
     document.querySelectorAll('[data-agency="name"]').forEach(function(el){el.textContent=a.name;});
     document.querySelectorAll('[data-agency="shortName"]').forEach(function(el){el.textContent=a.shortName||a.name;});
     document.querySelectorAll('[data-agency="city"]').forEach(function(el){el.textContent=a.city||'';});
@@ -185,7 +185,7 @@ window.applyBranding=function(a){ if(!a||!a.name) return; try{ if(a.timezone)win
     if(primary) document.documentElement.style.setProperty('--agency-primary', primary);
     
     document.querySelectorAll('[data-agency="fullName"]').forEach(function(el){el.textContent=a.fullName||a.name;});document.querySelectorAll('[data-agency],[data-agency-logo]').forEach(function(el){el.style.visibility='visible';});};
-window.refreshBranding=function(){ var t=''; try{ t=localStorage.getItem('als_token')||localStorage.getItem('token')||''; }catch(e){} var h=t?{Authorization:'Bearer '+t}:{}; return fetch('/api/agency',{headers:h}).then(function(r){return r.json();}).then(function(a){ window.applyBranding(a); }).catch(function(){}); };
+window.refreshBranding=function(){ var t=''; try{ t=localStorage.getItem('emsboard_token')||localStorage.getItem('token')||''; }catch(e){} var h=t?{Authorization:'Bearer '+t}:{}; return fetch('/api/agency',{headers:h}).then(function(r){return r.json();}).then(function(a){ window.applyBranding(a); }).catch(function(){}); };
 
 function updateLoginHeader(){
   var isLogin = false;
@@ -193,7 +193,7 @@ function updateLoginHeader(){
     var t=document.getElementById('tab-login');
     isLogin = t && !t.classList.contains('hidden') && getComputedStyle(t).display!=='none';
     // also if no token, treat as login
-    if(!localStorage.getItem('als_token')) isLogin=true;
+    if(!localStorage.getItem('emsboard_token')) isLogin=true;
   }catch(e){}
   document.body.classList.toggle('on-login', !!isLogin);
 }
@@ -214,7 +214,7 @@ function groupShifts(arr){
 }
 
 var $=function(id){return document.getElementById(id);};
-function tok(){return localStorage.getItem('als_token')||'';}
+function tok(){return localStorage.getItem('emsboard_token')||'';}
 function H(){return {Authorization:'Bearer '+tok(),'Content-Type':'application/json'};}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 async function api(p,o){var opts={headers:H()}; if(o) for(var k in o) opts[k]=o[k]; var r=await fetch(p,opts); return r.json().catch(function(){return {};});}
@@ -232,13 +232,13 @@ async function doLogin(){
   if(!u||!p){ $('liErr').textContent='Enter username + password'; return; }
   var d=await api('/api/login',{method:'POST',body:JSON.stringify({username:u,password:p})});
   if(!d.token && !d.accessToken){ $('liErr').textContent=d.msg||'Login failed'; return; }
-  localStorage.setItem('als_token',d.token||d.accessToken); if(d.agency&&window.applyBranding)window.applyBranding(d.agency); init();
+  localStorage.setItem('emsboard_token',d.token||d.accessToken); if(d.agency&&window.applyBranding)window.applyBranding(d.agency); init();
 }
-function doLogout(){ localStorage.removeItem('als_token'); location.reload(); }
+function doLogout(){ localStorage.removeItem('emsboard_token'); location.reload(); }
 async function init(){
   if(!tok()){ $('nav').classList.add('hidden'); return; }
   var me=await api('/api/users/me');
-  if(!me||me.ok===false){ localStorage.removeItem('als_token'); return init(); }
+  if(!me||me.ok===false){ localStorage.removeItem('emsboard_token'); return init(); }
   if($('nav')) $('nav').classList.remove('hidden'); if($('tab-login')) $('tab-login').classList.add('hidden');
   var u=me.user||me; setHeaderAvatar(u);
   var _saved='board'; try{ _saved=localStorage.getItem('als_tab')||'board'; }catch(e){} if(['board','shifts','messages','me'].indexOf(_saved)<0) _saved='board'; var _btns=document.querySelectorAll('nav button'); var _idx=['board','shifts','messages','me'].indexOf(_saved); refreshBell(); showTab(_saved, _btns[_idx]||_btns[0]);
@@ -641,7 +641,7 @@ main{ padding:14px !important; box-sizing:border-box !important; }
 #notifSheet .n-group{ padding:10px 16px 4px; font-size:11px; font-weight:800; letter-spacing:.08em; color:#7A8FA8; }
 </style>
 <script id="bell-notif-js">
-var NOTIF_ICONS={shift_posted:'\uD83D\uDCC5',shift_changed:'\uD83D\uDD04',shift_deleted:'\uD83D\uDDD1\uFE0F',coverage_gap:'\u26A0\uFE0F',safety_message:'\uD83E\uDDBA',event_new:'\uD83C\uDF89',event_changed:'\uD83D\uDCC6',event_deleted:'\uD83D\uDDD1\uFE0F',timeoff_request:'\uD83C\uDFD6\uFE0F',weather_alert:'\u26C8\uFE0F',user_added:'\uD83D\uDC64',role_changed:'\uD83C\uDF96\uFE0F',incident_new:'\uD83D\uDEA8',access_request:'\uD83D\uDD11'};
+var NOTIF_ICONS={shift_posted:'\uD83D\uDCC5',shift_changed:'\uD83D\uDD04',shift_deleted:'\uD83D\uDDD1\uFE0F',coverage_gap:'\u26A0\uFE0F',safety_message:'\uD83E\uDDBA',event_new:'\uD83D\uDCCC',event_changed:'\uD83D\uDCC6',event_deleted:'\uD83D\uDDD1\uFE0F',timeoff_request:'\uD83C\uDFD6\uFE0F',weather_alert:'\u26C8\uFE0F',user_added:'\uD83D\uDC64',role_changed:'\uD83C\uDF96\uFE0F',incident_new:'\uD83D\uDEA8',access_request:'\uD83D\uDD11'};
 function notifAgo(t){ var d=Date.parse(t); if(!d)return ''; var s2=Math.floor((Date.now()-d)/1000); if(s2<60)return 'just now'; if(s2<3600)return Math.floor(s2/60)+'m ago'; if(s2<86400)return Math.floor(s2/3600)+'h ago'; if(s2<604800)return Math.floor(s2/86400)+'d ago'; return new Date(d).toLocaleDateString(); }
 async function refreshBell(){ if(!tok()) return; var d=await api('/api/notifications'); var b=$('bellBadge'); if(!b) return; var u=d.unread||0; b.style.display=u>0?'block':'none'; b.textContent=u>99?'99+':u; }
 async function openNotifs(){ var old=$('notifSheet'); if(old)old.remove(); document.body.insertAdjacentHTML('beforeend','<div id="notifSheet" onclick="if(event.target.id===\'notifSheet\')closeNotifs()"><div class="sheet"><div class="n-empty">Loading...</div></div></div>'); var d=await api('/api/notifications'); var list=d.notifications||[]; var today=new Date().toDateString(); var h='<div class="sheet"><div class="n-head" ontouchstart="notifDragStart(event,this)" ontouchmove="notifDragMove(event,this)" ontouchend="notifDragEnd(event,this)" style="touch-action:none"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h3 style="margin:0">Notifications'+(d.unread?' ('+d.unread+' unread)':'')+'</h3></div>'; if(list.length)h+='<div style="display:flex;gap:8px;margin-top:10px">'+(d.unread?'<button class="big2" style="flex:1" onclick="markAllNotifs()">Mark all read</button>':'')+'<button class="big2" style="flex:1;color:#FF6B6B" onclick="clearNotifs()">Clear all</button></div>'; h+='</div>'; if(!list.length)h+='<div class="n-empty"><div style="font-size:34px">\uD83D\uDD14</div><div style="margin-top:8px">No notifications.</div></div>'; var group=''; list.forEach(function(n){ var g=(new Date(n.createdAt).toDateString()===today)?'TODAY':'EARLIER'; if(g!==group){group=g;h+='<div class="n-group">'+g+'</div>';} h+='<div class="n-item'+(n.read?'':' unread')+'" onclick="readNotif('+n.id+',this)"><div class="n-ico">'+(NOTIF_ICONS[n.type]||'\uD83D\uDD14')+'</div><div style="flex:1;min-width:0"><div class="n-title">'+(n.read?'':'<span class="n-dot"></span>')+esc(n.title||'Notification')+'</div>'+(n.body?'<div class="n-body">'+esc(n.body)+'</div>':'')+'<div class="n-time">'+esc(notifAgo(n.createdAt))+'</div></div><button class="n-del" onclick="event.stopPropagation();delNotif('+n.id+',this)">\u2715</button></div>'; }); h+='</div>'; var sh=$('notifSheet'); if(sh)sh.innerHTML=h; }
@@ -667,7 +667,7 @@ document.addEventListener('click', function(e){ var w=$('avatarWrap'); if(w && !
 </script>
 
 <script>
-(function(){try{var t=localStorage.getItem('als_token')||localStorage.getItem('token')||'';if(!t)return;
+(function(){try{var t=localStorage.getItem('emsboard_token')||localStorage.getItem('token')||'';if(!t)return;
 fetch('/api/agency',{headers:{Authorization:'Bearer '+t}}).then(function(r){return r.json()}).then(function(a){
 var msg='';if(a.status==='past_due')msg='Billing past due. Please contact support to avoid suspension.';
 else if(a.trialEndsAt&&!a.hasSubscription){var d=Math.ceil((Date.parse(a.trialEndsAt)-Date.now())/864e5);if(d>=0&&d<=7)msg='Trial ends in '+d+' day'+(d===1?'':'s')+'. Contact support to activate billing.';}

@@ -1,0 +1,32 @@
+/* EMSBoard v2 mobile. Everything is scoped to html.v2m. Classic look: localStorage.setItem('emsboard_ui','classic') + reload */
+html.v2m{--bg:#0B1524;--card:#13202F;--bd:#223650;--tx:#EAF0F7;--mu:#9FB0C4;--nav:#0F1B2B;--act:#6EA0FF;--inp:#0B1524;--pri:#2F6BFF}
+html.v2m[data-theme="light"]{--bg:#F4F6F8;--card:#FFFFFF;--bd:#E3E8EE;--tx:#0F172A;--mu:#5B6B7B;--nav:#FFFFFF;--act:#1D4ED8;--inp:#FFFFFF;--pri:#1D4ED8}
+html.v2m body{background:var(--bg)!important;color:var(--tx);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+html.v2m header{background:#0B1B2B!important;border-bottom:1px solid #1B3550!important}
+html.v2m #avatarBtn{background:var(--pri)!important;color:#fff!important;border:0!important}
+html.v2m #headerAvatar{color:#fff!important}
+html.v2m .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+html.v2m .card h3{font-weight:700}
+html.v2m .muted,html.v2m .item div{color:var(--mu)}
+html.v2m .item{border-bottom:1px solid var(--bd)}
+html.v2m input,html.v2m select,html.v2m textarea{background:var(--inp);color:var(--tx);border:1px solid var(--bd);border-radius:12px}
+html.v2m input::placeholder,html.v2m textarea::placeholder{color:var(--mu)}
+html.v2m .big{background:var(--pri);color:#fff;border-radius:12px}
+html.v2m .big2{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px}
+html.v2m .safety-banner{border-width:1px;border-radius:14px}
+html.v2m[data-theme="light"] .safety-banner{background:#FEF3E2;border-color:#F5D9AE;color:#8A4106}
+html.v2m[data-theme="light"] .safety-banner.ALERT{background:#FDECEA;border-color:#F5C2BE;color:#9B1C1C}
+html.v2m[data-theme="light"] .safety-banner.INFO{background:#E8F1FD;border-color:#BFD6F6;color:#1E4E9A}
+html.v2m[data-theme="light"] .safety-banner small{color:inherit;opacity:.8}
+html.v2m nav{background:var(--nav)!important;border-top:1px solid var(--bd)!important}
+html.v2m nav button{color:var(--mu);font-size:11px;font-weight:600;min-height:44px}
+html.v2m nav button.on{color:var(--act)}
+html.v2m nav button span.m2i{display:block;height:24px;font-size:0}
+html.v2m nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html.v2m #m2ThemeRow{padding:10px 16px;border-top:1px solid #eee;color:#111;white-space:normal}
+html.v2m #m2ThemeRow .m2t-l{font-size:13px;color:#5B6B7B;margin-bottom:6px;font-weight:600}
+html.v2m #m2ThemeRow .m2t-b{display:flex;gap:6px}
+html.v2m #m2ThemeRow button{flex:1;display:block;width:auto;text-align:center;padding:8px 0;border:1px solid #CBD5E1;border-radius:10px;background:#fff;color:#111;font-size:14px}
+html.v2m #m2ThemeRow button.act{background:#1D4ED8;color:#fff;border-color:#1D4ED8}
+html.v2m #hSub{color:#9FB0C4!important;opacity:1!important}
+html.v2m .leaflet-container{isolation:isolate}

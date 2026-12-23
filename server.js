@@ -836,11 +836,28 @@ const _active=_rows.filter(x=>{ if(x.date===today) return true; if(x.date!==yest
 const byUnit={}; for(const s of _active){ if(!s.unit) continue; const type=String(s.type||'').toUpperCase(); if(!byUnit[s.unit]) byUnit[s.unit]={type:type, crew:{}}; if(s.crew) byUnit[s.unit].crew[String(s.crew).trim()]=true; } let amb=0, wh=0; const gaps=[]; for(const unit of Object.keys(byUnit)){ const u=byUnit[unit]; const crewCount=Object.keys(u.crew).length; if(u.type==='AMBULANCE'){ amb++; if(crewCount < _cfg.minPerAmbulance) gaps.push({key:'unit:'+unit, label:'Unit '+unit+' short: '+crewCount+'/'+_cfg.minPerAmbulance+' (Ambulance)'}); } if(u.type==='WHEELCHAIR'){ wh++; if(crewCount < _cfg.minPerWheelchair) gaps.push({key:'unit:'+unit, label:'Unit '+unit+' short: '+crewCount+'/'+_cfg.minPerWheelchair+' (Wheelchair)'}); } } if(amb < _cfg.minAmbulances) gaps.push({key:'total:AMBULANCE', label:'Ambulances '+amb+'/'+_cfg.minAmbulances}); if(wh < _cfg.minWheelchairs) gaps.push({key:'total:WHEELCHAIR', label:'Wheelchairs '+wh+'/'+_cfg.minWheelchairs}); lastCoverageCheck = new Date().toISOString(); let created=[]; for(const g of gaps){ const key=_aid+'|'+today+'|'+g.key; if(seenCoverageGaps[key]) continue; seenCoverageGaps[key]=true; try{ createNotification('coverage_gap','Coverage Gap - '+today, g.label, {target:'coverage', agencyId:_aid}); created.push(g.label); }catch(e){} } saveData().catch(()=>{}); return {ok:true, ambulances:amb, wheelchairs:wh, gaps:gaps.map(g=>g.label), created}; }catch(e){ return {ok:false, msg:e.message}; } }
 
 function agencyBlockReason(u){ try{ if(!u||isSuperAdmin(u)) return null; if(typeof __agencies==='undefined') return null; var a=__agencies[u.agencyId||DEFAULT_AGENCY_ID]; if(!a) return null; if(a.status==='suspended') return 'Agency suspended. Contact support.'; if(a.status==='pending') return 'Agency pending approval.'; if(a.trialEndsAt && !a.stripeSubscriptionId && Date.now()>Date.parse(a.trialEndsAt)) return 'Trial ended. Contact support to activate billing.'; }catch(e){} return null; }
+
+/* ---- TV displays: never-expiring, revocable, read-only keys (hash stored in DB) ---- */
+const TV_PATHS=['/api/dashboard','/api/agency','/api/weather-alerts'];
+function tvNewKey(){ return 'tvk_'+require('crypto').randomBytes(24).toString('base64url'); }
+function tvHash(k){ return require('crypto').createHash('sha256').update(String(k)).digest('hex'); }
+async function tvKeyAuth(t,req,res,next){
+  try{
+    if(!(req.method==='GET' && TV_PATHS.includes(req.path))) return res.status(403).json({ok:false,msg:'TV key not permitted here'});
+    const r=await pgPool.query('SELECT id,agency_id FROM tv_displays WHERE key_hash=$1 AND revoked_at IS NULL',[tvHash(t)]);
+    if(!r.rows.length) return res.status(401).json({ok:false,msg:'TV key revoked or invalid'});
+    req.user={id:'tv:'+r.rows[0].id,username:'tv',role:'viewer',tv:true,agencyId:r.rows[0].agency_id};
+    const br=agencyBlockReason(req.user); if(br) return res.status(403).json({ok:false,msg:br,agencyBlocked:true});
+    pgPool.query('UPDATE tv_displays SET last_seen=now() WHERE id=$1',[r.rows[0].id]).catch(()=>{});
+    next();
+  }catch(e){ return res.status(500).json({ok:false,msg:'TV key check failed'}); }
+}
 function auth(req,res,next){
 
   const t=((req.headers.authorization||'').replace('Bearer ','')||'');
   if(!t) return res.status(401).json({ok:false,msg:'Not logged in'});
-  try{ const d=jwt.verify(t,JWT_SECRET); if(d.tv && !(req.method==='GET' && ['/api/dashboard','/api/agency','/api/weather-alerts'].includes(req.path))) return res.status(403).json({ok:false,msg:'TV token not permitted here'}); const fresh=USERS.find(u=>u.id===d.id); if(fresh && fresh.status==='inactive') return res.status(401).json({ok:false,msg:'Account deactivated'}); req.user=fresh?sanitizeUser(fresh):d; var _br=agencyBlockReason(req.user); if(_br) return res.status(403).json({ok:false,msg:_br,agencyBlocked:true}); next(); }catch(e){ return res.status(401).json({ok:false,msg:'Session expired'}); }
+  if(t.indexOf('tvk_')===0) return tvKeyAuth(t,req,res,next);
+  try{ const d=jwt.verify(t,JWT_SECRET); if(d.tv) return res.status(401).json({ok:false,msg:'This TV link has been retired. Ask an administrator for a new one.'}); const fresh=USERS.find(u=>u.id===d.id); if(fresh && fresh.status==='inactive') return res.status(401).json({ok:false,msg:'Account deactivated'}); req.user=fresh?sanitizeUser(fresh):d; var _br=agencyBlockReason(req.user); if(_br) return res.status(403).json({ok:false,msg:_br,agencyBlocked:true}); next(); }catch(e){ return res.status(401).json({ok:false,msg:'Session expired'}); }
 }
 function requireAdmin(req,res,next){ if(req.user.role!=='admin') return res.status(403).json({ok:false,msg:'Admin only'}); next(); }
 function requireAgencyAdmin(req,res,next){ if(!['admin','agency_admin'].includes(String(req.user.role||'').toLowerCase())) return res.status(403).json({ok:false,msg:'Agency Admin only'}); next(); }
@@ -894,7 +911,7 @@ app.post('/api/login',(req,res)=>{
     if(!f || !checkPassword(f, password)){ const _e=__loginFails.get(_lk)||{n:0,until:0}; _e.n++; if(_e.n>=10){ _e.until=Date.now()+15*60*1000; _e.n=0; } __loginFails.set(_lk,_e); const _ue=__loginFails.get(_uk)||{n:0,until:0}; _ue.n++; if(_ue.n>=30){ _ue.until=Date.now()+15*60*1000; _ue.n=0; } __loginFails.set(_uk,_ue); return res.json({ok:false,msg:'Invalid login'}); } __loginFails.delete(_lk);
   if(f.status==='inactive') return res.json({ok:false,msg:'Account deactivated'}); var _lbr=agencyBlockReason(sanitizeUser(f)); if(_lbr) return res.json({ok:false,msg:_lbr,agencyBlocked:true});
   if(!String(f.password||'').startsWith('$2')){ f.password=hashPw(password); saveData().catch(()=>{}); }
-    const _tv=!!(req.body&&req.body.tv===true); const token=_tv?jwt.sign({id:f.id,username:f.username,role:f.role,tv:true},JWT_SECRET,{expiresIn:'365d'}):jwt.sign({id:f.id,username:f.username,role:f.role},JWT_SECRET,{expiresIn:'12h'});
+    const token=jwt.sign({id:f.id,username:f.username,role:f.role},JWT_SECRET,{expiresIn:'12h'});
     var _ag={...getAgencyForReq({user:sanitizeUser(f),headers:{}})}; delete _ag.stripeCustomerId; delete _ag.stripeSubscriptionId; delete _ag.billingEmail; res.json({ok:true,token,user:sanitizeUser(f),agency:_ag});
   }catch(e){ res.json({ok:false,msg:'Login error: '+e.message}); }
 });
@@ -906,7 +923,12 @@ function inAgency(x, aid){ return itemAgency(x) === aid; }
 function filterAgency(list, aid){ return (list||[]).filter(x=>inAgency(x, aid)); }
 function getSafetyFor(aid){ try{ if(typeof safetyMessagesByAgency!=='undefined' && safetyMessagesByAgency[aid]) return safetyMessagesByAgency[aid]; }catch(e){} if(safetyMessage && (!safetyMessage.agencyId || safetyMessage.agencyId===aid)) return safetyMessage; return {text:'',level:'INFO'}; }
 function filterUnitStatuses(aid){ const out={}; Object.keys(unitStatuses||{}).forEach(k=>{ const v=unitStatuses[k]; if(!v || !v.agencyId || v.agencyId===aid) out[k]=v; }); return out; }
-app.post('/api/tv-token',auth,requireAgencyAdmin,(req,res)=>{ try{ const u=USERS.find(x=>String(x.username||'').toLowerCase()===String((req.body||{}).username||'').trim().toLowerCase()); if(!u||u.status==='inactive') return res.json({ok:false,msg:'User not found or inactive'}); if(req.user.role!=='admin' && (u.agencyId||DEFAULT_AGENCY_ID)!==(req.user.agencyId||DEFAULT_AGENCY_ID)) return res.json({ok:false,msg:'User is in a different agency'}); if(u.role==='admin'||u.role==='agency_admin') return res.json({ok:false,msg:'Use a non-admin user for a TV token'}); const token=jwt.sign({id:u.id,username:u.username,role:u.role,tv:true},JWT_SECRET,{expiresIn:'365d'}); res.json({ok:true,token,url:'/tv.html#token='+token,expires:'365 days'}); }catch(e){ res.json({ok:false,msg:e.message}); } });
+
+const _tvIdRe=/^[0-9a-f-]{36}$/i;
+app.get('/api/tv-displays',auth,requireAgencyAdmin,async(req,res)=>{ try{ const r=await pgPool.query('SELECT id,name,created_at,last_seen FROM tv_displays WHERE agency_id=$1 AND revoked_at IS NULL ORDER BY created_at',[req.user.agencyId||DEFAULT_AGENCY_ID]); res.json({ok:true,displays:r.rows}); }catch(e){ res.status(500).json({ok:false,msg:'Could not load TV displays'}); } });
+app.post('/api/tv-displays',auth,requireAgencyAdmin,async(req,res)=>{ try{ const name=String((req.body||{}).name||'').trim().slice(0,60); if(!name) return res.json({ok:false,msg:'Give the display a name'}); const key=tvNewKey(); const r=await pgPool.query('INSERT INTO tv_displays (agency_id,name,key_hash,created_by) VALUES ($1,$2,$3,$4) RETURNING id',[req.user.agencyId||DEFAULT_AGENCY_ID,name,tvHash(key),String(req.user.username||'')]); res.json({ok:true,id:r.rows[0].id,key}); }catch(e){ res.status(500).json({ok:false,msg:'Could not add display'}); } });
+app.post('/api/tv-displays/:id/reset',auth,requireAgencyAdmin,async(req,res)=>{ try{ if(!_tvIdRe.test(req.params.id)) return res.json({ok:false,msg:'Bad id'}); const key=tvNewKey(); const r=await pgPool.query('UPDATE tv_displays SET key_hash=$1,last_seen=NULL WHERE id=$2 AND agency_id=$3 AND revoked_at IS NULL RETURNING id',[tvHash(key),req.params.id,req.user.agencyId||DEFAULT_AGENCY_ID]); if(!r.rows.length) return res.json({ok:false,msg:'Display not found'}); res.json({ok:true,id:r.rows[0].id,key}); }catch(e){ res.status(500).json({ok:false,msg:'Could not reset link'}); } });
+app.delete('/api/tv-displays/:id',auth,requireAgencyAdmin,async(req,res)=>{ try{ if(!_tvIdRe.test(req.params.id)) return res.json({ok:false,msg:'Bad id'}); await pgPool.query('UPDATE tv_displays SET revoked_at=now() WHERE id=$1 AND agency_id=$2 AND revoked_at IS NULL',[req.params.id,req.user.agencyId||DEFAULT_AGENCY_ID]); res.json({ok:true}); }catch(e){ res.status(500).json({ok:false,msg:'Could not remove display'}); } });
 app.get('/api/dashboard',auth,async(req,res)=>{
   const cleanPasses=passes.filter(p=>String(p.agencyId||DEFAULT_AGENCY_ID)===String(agencyOf(req))).map(p=>({name:safeStr(p.name,''),description:safeStr(p.description,''),status:safeStr(p.status,'CLEAR'),source:safeStr(p.source,'')}));
   const _aid=agencyOf(req); let _myShifts=[]; try{ const _r=await pgPool.query('SELECT * FROM shifts WHERE agency=$1 ORDER BY date, time',[String(_aid)]); _myShifts=_r.rows.map(pgShiftToJson); }catch(e){ _myShifts=filterAgency(shifts,_aid); } let _myEvents=[];
@@ -1011,7 +1033,7 @@ app.post('/api/safety-messages/:id/read',auth,async(req,res)=>{ try{
   res.json({ok:true});
 }catch(e){ res.json({ok:false,msg:e.message}); } });
 app.get('/api/people',auth,(req,res)=>{ const list=filterAgency(USERS,agencyOf(req)).filter(u=>(u.status||'active')==='active'); res.json({ok:true,users:list.filter(u=>!isHiddenUser(u)).map(u=>publicUser(req.user,u))}); });
-const HIDDEN_USERNAMES=['tv'];
+const HIDDEN_USERNAMES=[];
 function isHiddenUser(u){ if(!u) return false; if(u.hidden===true) return true; if(u.hidden===false) return false; return HIDDEN_USERNAMES.indexOf(String(u.username||'').toLowerCase())>-1; }
 function byFirstName(a,b){ var f=function(u){return String(u.firstName||u.username||'');}; var l=function(u){return String(u.lastName||'');}; return f(a).localeCompare(f(b),undefined,{sensitivity:'base'})||l(a).localeCompare(l(b),undefined,{sensitivity:'base'}); }
 app.get('/api/users',auth,requirePerm('users.view'),(req,res)=>{
@@ -1131,6 +1153,28 @@ app.post('/api/change-password',auth,async(req,res)=>{ const u=USERS.find(x=>x.i
 // --- EMPLOYEES + CERTS (warn-only) ---
 
 // --- MY PROFILE ---
+// ---- v2 theme: stored in Postgres columns users.theme (NULL = agency default) and agencies.default_theme ----
+const THEMES=['light','dark','device'];
+app.get('/api/theme', auth, async (req,res)=>{
+  try{
+    const u=await pgPool.query('SELECT theme, agency_id FROM users WHERE id=$1',[req.user.id]);
+    if(!u.rows.length) return res.json({ok:false,msg:'Not found'});
+    const a=await pgPool.query('SELECT default_theme FROM agencies WHERE id=$1',[u.rows[0].agency_id]);
+    res.json({ok:true,theme:u.rows[0].theme,agencyDefault:(a.rows[0]||{}).default_theme||'device'});
+  }catch(e){ res.json({ok:false,msg:'Theme unavailable'}); }
+});
+app.put('/api/theme', auth, async (req,res)=>{
+  const t=String((req.body||{}).theme||'');
+  if(!THEMES.includes(t)) return res.json({ok:false,msg:'Invalid theme'});
+  try{ await pgPool.query('UPDATE users SET theme=$1 WHERE id=$2',[t,req.user.id]); res.json({ok:true,theme:t}); }
+  catch(e){ res.json({ok:false,msg:'Could not save'}); }
+});
+app.put('/api/theme/agency-default', auth, requireAgencyAdmin, async (req,res)=>{
+  const t=String((req.body||{}).theme||'');
+  if(!THEMES.includes(t)) return res.json({ok:false,msg:'Invalid theme'});
+  try{ await pgPool.query('UPDATE agencies SET default_theme=$1 WHERE id=$2',[t,agencyOf(req)]); res.json({ok:true,theme:t}); }
+  catch(e){ res.json({ok:false,msg:'Could not save'}); }
+});
 app.get('/api/users/me', auth, (req,res)=>{
   const u = USERS.find(x=>x.id===req.user.id);
   if(!u) return res.json({ok:false,msg:'Not found'});
@@ -2114,7 +2158,7 @@ app.post('/api/agencies',auth,requireSuperAdmin,async(req,res)=>{
     if(!/^[a-z0-9_-]{2,40}$/.test(id)) return res.json({ok:false,msg:'Agency ID must be 2-40 chars: lowercase letters, numbers, - or _'});
     if(!name) return res.json({ok:false,msg:'Agency name required'});
     if(__agencies[id]) return res.json({ok:false,msg:'Agency ID already exists'});
-    __agencies[id]={id,name,shortName:String(b.shortName||name).slice(0,10),city:String(b.city||'').toUpperCase().slice(0,60),fullName:String(b.fullName||name).slice(0,100),tagline:String(b.tagline||'DISPATCH - OPERATIONS').slice(0,100),logo:'/als-logo.png',primary:String(b.primary||'#C1272D').slice(0,20),accent:String(b.accent||'#FFD100').slice(0,20),state:String(b.state||'').slice(0,60),weatherLabel:String(b.weatherLabel||'').slice(0,100),weatherLat:(b.weatherLat==null||b.weatherLat==='')?null:parseFloat(b.weatherLat),weatherLon:(b.weatherLon==null||b.weatherLon==='')?null:parseFloat(b.weatherLon),timezone:String(b.timezone||APP_TZ).slice(0,60)};
+    __agencies[id]={id,name,shortName:String(b.shortName||name).slice(0,10),city:String(b.city||'').toUpperCase().slice(0,60),fullName:String(b.fullName||name).slice(0,100),tagline:String(b.tagline||'DISPATCH - OPERATIONS').slice(0,100),logo:'/emsboard-logo.png',primary:String(b.primary||'#C1272D').slice(0,20),accent:String(b.accent||'#FFD100').slice(0,20),state:String(b.state||'').slice(0,60),weatherLabel:String(b.weatherLabel||'').slice(0,100),weatherLat:(b.weatherLat==null||b.weatherLat==='')?null:parseFloat(b.weatherLat),weatherLon:(b.weatherLon==null||b.weatherLon==='')?null:parseFloat(b.weatherLon),timezone:String(b.timezone||APP_TZ).slice(0,60)};
     await saveAgencies(); syncWeather(id).catch(()=>{}); syncNwsAlerts(id).catch(()=>{}); res.json({ok:true,agency:__agencies[id]});
   }catch(e){ res.json({ok:false,msg:e.message}); }
 });

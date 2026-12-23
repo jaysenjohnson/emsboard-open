@@ -3,7 +3,7 @@ if(window.LMM||!window.LM) return;
 var R={w:null,t:null,pos:null,last:0,perm:'',unit:'',on:false};
 var LMM=window.LMM={state:function(){ return {onShift:R.on,unit:R.unit,watching:R.w!==null,perm:R.perm,secure:!!window.isSecureContext}; }};
 function $$(i){ return document.getElementById(i); }
-function tok(){ try{ return localStorage.getItem('als_token')||''; }catch(e){ return ''; } }
+function tok(){ try{ return localStorage.getItem('emsboard_token')||''; }catch(e){ return ''; } }
 function papi(p,b){ return fetch(p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:b?JSON.stringify(b):undefined}).then(function(r){ return r.json(); }); }
 function ui(){ var b=$$('lmLocBadge'), n=$$('lmNotice'); if(!b||!n) return; var bad=R.on&&R.perm==='denied';
  b.style.display=R.on?'':'none'; b.textContent=bad?'\uD83D\uDCCD Blocked':'\uD83D\uDCCD Live'; b.style.background=bad?'#C1272D':'#1E7B34';

@@ -199,3 +199,14 @@ Settings > Integrations > Weather & Air Quality. Weather uses your agency's city
 ## License
 
 MIT. See `LICENSE`.
+
+## Upgrading to v2
+
+New installs get everything from `schema.sql`.
+
+If you already run v1, apply the two migrations before starting v2:
+
+    psql -d YOUR_DB -f migrations/010_themes.sql -f migrations/011_tv_displays.sql
+
+v2 adds light/dark themes and a new design. TV screens now use per-display keys
+(Settings, TV Displays). The old TV login is gone.

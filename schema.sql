@@ -1103,3 +1103,19 @@ ALTER TABLE ONLY public.agency_weather_alerts
 
 \unrestrict tUgc04bQcWg7exe6gUCJ19EqhJZkfwwJrpVZWu22DKCgGV0uMFzImlHPIqo4xDV
 
+--
+-- v2: themes and TV displays
+--
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS theme text CHECK (theme IN ('light','dark','device'));
+ALTER TABLE public.agencies ADD COLUMN IF NOT EXISTS default_theme text NOT NULL DEFAULT 'device' CHECK (default_theme IN ('light','dark','device'));
+CREATE TABLE IF NOT EXISTS public.tv_displays (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  agency_id text NOT NULL,
+  name text NOT NULL,
+  key_hash text NOT NULL UNIQUE,
+  created_by text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen timestamptz,
+  revoked_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS tv_displays_agency ON public.tv_displays(agency_id);

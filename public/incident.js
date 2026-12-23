@@ -1,7 +1,7 @@
 (function(){
 if(window.INC) return;
 var INC=window.INC={};
-function tok(){ try{ return localStorage.getItem('als_token')||''; }catch(e){ return ''; } }
+function tok(){ try{ return localStorage.getItem('emsboard_token')||''; }catch(e){ return ''; } }
 function g(i){ return document.getElementById(i); }
 function pad(n){ return (n<10?'0':'')+n; }
 function opts(a){ return a.map(function(x){ return '<option>'+x+'</option>'; }).join(''); }

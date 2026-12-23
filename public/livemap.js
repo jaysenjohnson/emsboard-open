@@ -1,7 +1,7 @@
 (function(){
 if(window.LM) return;
 var LM=window.LM={map:null,mk:{},fit:false,units:[]};
-function tok(){ try{ return (typeof getToken==='function'?getToken():'')||localStorage.getItem('als_token')||''; }catch(e){ return ''; } }
+function tok(){ try{ return (typeof getToken==='function'?getToken():'')||localStorage.getItem('emsboard_token')||''; }catch(e){ return ''; } }
 function api(path,opts){ opts=opts||{}; opts.headers=Object.assign({'Content-Type':'application/json',Authorization:'Bearer '+tok()},opts.headers||{}); return fetch(path,opts).then(function(r){ return r.json(); }); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 LM.api=api;
