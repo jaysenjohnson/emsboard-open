@@ -963,6 +963,19 @@ app.put('/api/incidents/:id', auth, async (req, res) => {
   }catch(e){ res.json({ok:false, msg:e.message}); }
 });
 
+app.get('/api/incidents/trends', auth, async (req, res) => {
+  try{
+    if(!['admin','agency_admin','supervisor','dispatcher'].includes((req.user.role||'').toLowerCase())) return res.json({ok:false, msg:'Not allowed'});
+    const aid=String(agencyOf(req)); let tz=String(req.query.tz||'UTC').slice(0,60);
+    try{ await pgPool.query('SELECT NOW() AT TIME ZONE $1',[tz]); }catch(e){ tz='UTC'; }
+    const W="(date_trunc('month', NOW() AT TIME ZONE $2) - interval '5 months') AT TIME ZONE $2";
+    const mo=await pgPool.query("SELECT to_char(g,'YYYY-MM') AS m, COUNT(i.id)::int AS c FROM generate_series(date_trunc('month', NOW() AT TIME ZONE $2) - interval '5 months', date_trunc('month', NOW() AT TIME ZONE $2), interval '1 month') g LEFT JOIN incidents i ON i.agency=$1 AND date_trunc('month', i.created_at AT TIME ZONE $2)=g GROUP BY g ORDER BY g",[aid,tz]);
+    const ty=await pgPool.query("SELECT type, COUNT(*)::int AS c FROM incidents WHERE agency=$1 AND created_at >= "+W+" GROUP BY type ORDER BY c DESC, type",[aid,tz]);
+    const st=await pgPool.query("SELECT (COUNT(*) FILTER (WHERE status<>'Resolved'))::int AS open, (COUNT(*) FILTER (WHERE resolved_at IS NOT NULL AND created_at >= "+W+"))::int AS resolved, AVG(EXTRACT(EPOCH FROM (resolved_at-created_at))/86400) FILTER (WHERE resolved_at IS NOT NULL AND created_at >= "+W+") AS avg_days FROM incidents WHERE agency=$1",[aid,tz]);
+    const s0=st.rows[0]||{};
+    res.json({ok:true, months:mo.rows, types:ty.rows, open:s0.open||0, resolved:s0.resolved||0, avgDays:(s0.avg_days==null?null:Number(s0.avg_days))});
+  }catch(e){ res.json({ok:false, msg:e.message}); }
+});
 // ADMIN ONLY - ICS Export
 app.get('/api/calendar.ics',auth,async(req,res)=>{ const aid=agencyOf(req); const meOnly=String(req.query.me||'')==='1'; let ics='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//EMSBoard//Calendar//EN\r\nCALSCALE:GREGORIAN\r\n'; const esc=(v)=>String(v||'').replace(/\n/g,' ').replace(/,/g,'\\,').replace(/;/g,'\\;'); const evs=filterAgency(events,aid); for(const e of evs){ const dt=(e.date||'').replace(/-/g,''); if(!dt) continue; const tm=(e.time||'09:00').replace(':','')+'00'; const dtstart = e.time==='All Day' ? dt : dt+'T'+tm; ics+=`BEGIN:VEVENT\r\nUID:event-${e.id}@emsboard\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z\r\nDTSTART:${dtstart}\r\nSUMMARY:${esc(e.title)}\r\nDESCRIPTION:${esc(e.notes)}\r\nEND:VEVENT\r\n`; } let myShifts=[]; try{ const _r=await pgPool.query('SELECT * FROM shifts WHERE agency=$1 ORDER BY date, time',[String(aid)]); myShifts=_r.rows.map(pgShiftToJson); }catch(e){ myShifts=filterAgency(shifts,aid); } if(meOnly){ myShifts=myShifts.filter(x=>String(x.userId)===String(req.user.id) || String(x.userName||'')===String(req.user.username) || String(x.username||'')===String(req.user.username)); } for(const sh of myShifts){ const dt=(sh.date||'').replace(/-/g,''); if(!dt) continue; const st=String(sh.startTime||sh.start||sh.time||'09:00').replace(':','')+'00'; const en=String(sh.endTime||sh.end||'17:00').replace(':','')+'00'; const title=esc(sh.title||sh.shift||'Shift')+' - '+esc(sh.userName||sh.username||''); ics+=`BEGIN:VEVENT\r\nUID:shift-${sh.id}@emsboard\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z\r\nDTSTART:${dt}T${st}\r\nDTEND:${dt}T${en}\r\nSUMMARY:${title}\r\nDESCRIPTION:${esc(sh.notes||sh.unit||'')}\r\nEND:VEVENT\r\n`; } ics+='END:VCALENDAR\r\n'; res.setHeader('Content-Type','text/calendar'); res.setHeader('Content-Disposition','attachment; filename="emsboard-calendar.ics"'); res.send(ics); }); app.get('/api/safety-message',auth,(req,res)=>res.json({ok:true,safetyMessage:getSafetyFor(agencyOf(req))}));
 app.put('/api/safety-message',auth,canPerm('dispatch.manage'),async(req,res)=>{

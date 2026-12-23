@@ -70,7 +70,21 @@ async function clearMsg(){ var ms=g('sfMsgM'); try{ var r=await fetch('/api/safe
 document.addEventListener('DOMContentLoaded',function(){ setTimeout(curLoad,1500); setInterval(function(){ curLoad(); var m=g('sfMsgList'); if(m&&m.getClientRects().length&&!document.hidden) window.loadSafetyMsgs(); },30000);
 new MutationObserver(function(){ clearTimeout(TM); TM=setTimeout(function(){ if(!LOADED) curLoad(); inject(); },250); }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']}); });
 
-function mount(el){ F='all'; OPEN=null; el.innerHTML=CARD; window.loadIncidents(); window.loadSafetyMsgs(); if(g('msgBtn')){ var rb=el.querySelector('button[onclick*="INC.open"]'); if(rb) rb.remove(); } }
+var TR=null;
+function canTrends(){ return ['admin','agency_admin','supervisor','dispatcher'].indexOf(String(me().role||'').toLowerCase())>-1; }
+function mlab(k){ var p=String(k).split('-'); try{ return new Date(+p[0],+p[1]-1,1).toLocaleString([],{month:'short'}); }catch(e){ return k; } }
+function drawTrends(){ var el=g('sfTrends'); if(!el||!TR)return; var M=TR.months||[],T=TR.types||[],mx=Math.max.apply(null,[1].concat(M.map(function(x){return x.c;}))),tx=Math.max.apply(null,[1].concat(T.map(function(x){return x.c;})));
+var bars=M.map(function(x,i){ var hh=Math.round(x.c/mx*110); return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%"><div style="font-size:12px;font-weight:700">'+x.c+'</div><div style="width:100%;height:'+hh+'px;min-height:2px;background:'+(i===M.length-1?'#C1272D':'#2A5FA8')+';border-radius:4px 4px 0 0"></div></div>'; }).join('');
+var labs=M.map(function(x){ return '<div style="flex:1;text-align:center">'+esc(mlab(x.m))+'</div>'; }).join('');
+var types=T.length?T.map(function(x){ return '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>'+esc(x.type)+'</span><b>'+x.c+'</b></div><div style="height:6px;border-radius:3px;background:#1E3555"><div style="width:'+Math.round(x.c/tx*100)+'%;height:6px;border-radius:3px;background:#2A5FA8"></div></div></div>'; }).join(''):'<p style="color:#8FA6BF;font-size:13px">No incidents in the last 6 months.</p>';
+var a=TR.avgDays, avg=(a==null)?'No data yet':(a<1?Math.max(1,Math.round(a*24))+' hours':a.toFixed(1)+' days');
+function tile(l,v){ return '<div style="background:#12233D;border:1px solid #1E3555;border-radius:10px;padding:14px;margin-bottom:10px"><div style="font-size:12px;font-weight:700;color:#8FA6BF">'+l+'</div><div style="font-size:26px;font-weight:800">'+v+'</div></div>'; }
+var panel=function(t,b){ return '<div style="min-width:0"><div style="font-size:14px;font-weight:800;margin-bottom:12px">'+t+'</div>'+b+'</div>'; };
+el.innerHTML='<div class="card" style="margin-top:12px"><h2 style="margin:0 0 12px">Trends</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">'+panel('Incidents by month','<div style="display:flex;align-items:flex-end;gap:10px;height:140px">'+bars+'</div><div style="display:flex;gap:10px;font-size:12px;color:#8FA6BF;margin-top:6px">'+labs+'</div>')+panel('By type, last 6 months',types)+'<div>'+tile('Average time to resolve',avg)+tile('Open right now',TR.open)+tile('Resolved, last 6 months',TR.resolved)+'</div></div></div>'; }
+window.loadTrends=async function(){ var el=g('sfTrends'); if(!el)return; if(!canTrends()){ el.innerHTML=''; return; } try{ var tz=window.__TZ||(Intl.DateTimeFormat().resolvedOptions().timeZone)||'UTC'; var r=await fetch('/api/incidents/trends?tz='+encodeURIComponent(tz),{headers:H()}); var d=await r.json(); if(d.ok){ TR=d; drawTrends(); } }catch(e){} };
+var _li=window.loadIncidents; window.loadIncidents=async function(){ await _li(); if(g('sfTrends')) window.loadTrends(); };
+
+function mount(el){ F='all'; OPEN=null; el.innerHTML=CARD+'<div id="sfTrends"></div>'; window.loadIncidents(); window.loadSafetyMsgs(); if(g('msgBtn')){ var rb=el.querySelector('button[onclick*="INC.open"]'); if(rb) rb.remove(); } }
 var Y=0;
 function lock(){ var b=document.body.style; if(b.position==='fixed')return; Y=window.pageYOffset||0; b.position='fixed'; b.top=(-Y)+'px'; b.left='0'; b.right='0'; }
 function unlock(){ var b=document.body.style; b.position=''; b.top=''; b.left=''; b.right=''; window.scrollTo(0,Y); }
