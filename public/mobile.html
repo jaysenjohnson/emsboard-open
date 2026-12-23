@@ -704,4 +704,4 @@ async function mePost(){ var t=$('mePostText').value.trim(); if(!t){alert('Write
 async function meLikePost(id){ await api('/api/profile/posts/'+id+'/like',{method:'POST',body:'{}'}); meLoadPosts(); }
 async function meDeletePost(id){ if(!confirm('Delete this post?'))return; var d=await api('/api/profile/posts/'+id,{method:'DELETE'}); if(!d.ok){alert(d.msg||'Could not delete');return;} meLoadPosts(); }
 </script>
-<script src="about.js"></script><script src="livemap.js"></script><script src="livemap_m.js"></script></body></html>
+<script src="about.js"></script><script src="livemap.js"></script><script src="livemap_m.js"></script><script src="incident.js"></script></body></html>
