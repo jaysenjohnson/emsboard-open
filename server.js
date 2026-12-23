@@ -269,6 +269,8 @@ await pgPool.query(`CREATE TABLE IF NOT EXISTS access_requests (id TEXT PRIMARY 
 await pgPool.query(`CREATE TABLE IF NOT EXISTS safety_messages (id SERIAL PRIMARY KEY, agency TEXT NOT NULL, text TEXT NOT NULL, level TEXT DEFAULT 'INFO', require_ack BOOLEAN DEFAULT TRUE, posted_by TEXT, posted_by_name TEXT, posted_at TIMESTAMPTZ DEFAULT NOW(), cleared_at TIMESTAMPTZ)`);
 await pgPool.query(`CREATE INDEX IF NOT EXISTS safety_messages_agency_idx ON safety_messages (agency, posted_at DESC)`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS safety_message_reads (message_id INT NOT NULL REFERENCES safety_messages(id) ON DELETE CASCADE, username TEXT NOT NULL, display_name TEXT, read_at TIMESTAMPTZ DEFAULT NOW(), PRIMARY KEY (message_id, username))`);
+await pgPool.query(`CREATE TABLE IF NOT EXISTS incidents (id SERIAL PRIMARY KEY, agency TEXT NOT NULL, title TEXT NOT NULL, date TEXT, time TEXT, location TEXT DEFAULT '', type TEXT DEFAULT 'Other', severity TEXT DEFAULT 'Low', people_involved TEXT DEFAULT '', description TEXT DEFAULT '', actions_taken TEXT DEFAULT '', reporter TEXT, reporter_id TEXT, reporter_name TEXT, status TEXT DEFAULT 'New', admin_notes TEXT DEFAULT '', assigned_to TEXT DEFAULT '', assigned_name TEXT DEFAULT '', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ, resolved_at TIMESTAMPTZ)`);
+await pgPool.query(`CREATE INDEX IF NOT EXISTS incidents_agency_idx ON incidents (agency, created_at DESC)`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS agencies (id TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS events (id SERIAL PRIMARY KEY, agency TEXT DEFAULT '', title TEXT DEFAULT '', date TEXT DEFAULT '', time TEXT DEFAULT '09:00', type TEXT DEFAULT 'GENERAL', notes TEXT DEFAULT '', source TEXT DEFAULT 'local', created_by TEXT DEFAULT '', updated_by TEXT DEFAULT '', updated_at TEXT DEFAULT '', agency_id TEXT DEFAULT '')`);
@@ -923,34 +925,20 @@ app.put('/api/events/:id',auth,canPerm('events.manage'),async(req,res)=>{ const 
 app.delete('/api/events/:id',auth,canPerm('events.manage'),async(req,res)=>{ const id=+req.params.id; let ev=null; try{ const r=await pgPool.query('SELECT * FROM events WHERE id=$1',[id]); ev=pgEventToJson(r.rows[0]); }catch(e){} if(!ev){ const i=events.findIndex(e=>e.id===+req.params.id); if(i!==-1) ev=events[i]; } if(!ev || !inAgency(ev,agencyOf(req))) return res.json({ok:false,msg:'Not found'}); if(ev.source==='google') return res.json({ok:false,msg:'Google events must be deleted in Google Calendar, then Sync'}); if(ev.source==='microsoft' || ev.source==='outlook') return res.json({ok:false,msg:'Outlook events must be deleted in Outlook, then Sync'}); try{ await pgPool.query('DELETE FROM events WHERE id=$1',[id]); }catch(e){ const i=events.findIndex(e=>e.id===id); if(i!==-1) events.splice(i,1); } try{ createNotification('event_deleted','Event Deleted', 'Event ID '+req.params.id+' deleted', {target:'all', relatedId:parseInt(req.params.id), agencyId:ev.agencyId||agencyOf(req)}); }catch(e){} await saveData(); res.json({ok:true,msg:`Deleted ${ev.title}`}); });
 // ADMIN ONLY - Calendar Sync
 // --- INCIDENT REPORTS ---
-app.get('/api/incidents', auth, (req, res) => {
+function incRow(r){ return {id:r.id,agencyId:r.agency,title:r.title,date:r.date,time:r.time,location:r.location,type:r.type,severity:r.severity,peopleInvolved:r.people_involved,description:r.description,actionsTaken:r.actions_taken,reporter:r.reporter,reporterId:r.reporter_id,reporterName:r.reporter_name,status:r.status,adminNotes:r.admin_notes,assignedTo:r.assigned_to,assignedName:r.assigned_name,createdAt:r.created_at,updatedAt:r.updated_at,resolvedAt:r.resolved_at}; }
+app.get('/api/incidents', auth, async (req, res) => {
   try{
     const isPriv = ['admin','agency_admin','supervisor','dispatcher'].includes((req.user.role||'').toLowerCase());
-    const _myInc = filterAgency(incidents, agencyOf(req)); const list = isPriv ? _myInc : _myInc.filter(x => x.reporterId === req.user.id || x.reporter === req.user.username);
-    res.json({ok:true, incidents: list.slice().reverse()});
+    const r = isPriv ? await pgPool.query('SELECT * FROM incidents WHERE agency=$1 ORDER BY created_at DESC, id DESC LIMIT 500',[String(agencyOf(req))]) : await pgPool.query('SELECT * FROM incidents WHERE agency=$1 AND (reporter=$2 OR reporter_id=$3) ORDER BY created_at DESC, id DESC LIMIT 500',[String(agencyOf(req)),String(req.user.username),String(req.user.id)]);
+    res.json({ok:true, incidents: r.rows.map(incRow)});
   }catch(e){ res.json({ok:false, msg:e.message}); }
 });
 app.post('/api/incidents', auth, async (req, res) => {
   try{
     const b = req.body || {};
     if(!b.title && !b.description) return res.json({ok:false, msg:'Title + description required'});
-    const inc = {
-      id: nextIncidentId++,
-      title: String(b.title||'Incident').trim().slice(0,120),
-      date: String(b.date||new Date().toISOString().slice(0,10)).slice(0,10),
-      time: String(b.time||'').slice(0,5),
-      location: String(b.location||'').trim().slice(0,120),
-      type: String(b.type||'Other').slice(0,60),
-      severity: String(b.severity||'Low').slice(0,20),
-      peopleInvolved: String(b.peopleInvolved||'').trim().slice(0,500),
-      description: String(b.description||'').trim().slice(0,5000),
-      actionsTaken: String(b.actionsTaken||'').trim().slice(0,2000),
-      reporter: req.user.username, reporterId: req.user.id, agencyId: agencyOf(req),
-      reporterName: ((req.user.firstName||'') + ' ' + (req.user.lastName||'')).trim() || req.user.username,
-      status: 'New', createdAt: new Date().toISOString()
-    };
-    incidents.push(inc);
-    try{ await saveData(); }catch(e){}
+    const q = await pgPool.query('INSERT INTO incidents (agency,title,date,time,location,type,severity,people_involved,description,actions_taken,reporter,reporter_id,reporter_name,status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *',[String(agencyOf(req)), String(b.title||'Incident').trim().slice(0,120), String(b.date||new Date().toISOString().slice(0,10)).slice(0,10), String(b.time||'').slice(0,5), String(b.location||'').trim().slice(0,120), String(b.type||'Other').slice(0,60), String(b.severity||'Low').slice(0,20), String(b.peopleInvolved||'').trim().slice(0,500), String(b.description||'').trim().slice(0,5000), String(b.actionsTaken||'').trim().slice(0,2000), req.user.username, String(req.user.id), ((req.user.firstName||'') + ' ' + (req.user.lastName||'')).trim() || req.user.username, 'New']);
+    const inc = incRow(q.rows[0]);
     try{
       const emailBody = 'Type: '+inc.type+'\nSeverity: '+inc.severity+'\nLocation: '+inc.location+'\nDate: '+inc.date+' '+inc.time+'\nReporter: '+inc.reporterName+'\nPeople: '+inc.peopleInvolved+'\n\n'+inc.description+'\n\nActions Taken: '+inc.actionsTaken;
       // ONE notification - wrapper fans out email once. Do NOT also call sendEmailNotification here.
@@ -963,17 +951,18 @@ app.put('/api/incidents/:id', auth, async (req, res) => {
   try{
     const isPriv = ['admin','agency_admin','supervisor'].includes((req.user.role||'').toLowerCase());
     if(!isPriv) return res.json({ok:false, msg:'Supervisor+ only'});
-    const inc = incidents.find(x => String(x.id) === String(req.params.id));
-    if(!inc) return res.json({ok:false, msg:'Not found'}); if(!isSuperAdmin(req.user) && !inAgency(inc,agencyOf(req))) return res.json({ok:false, msg:'Not found'});
-    const b = req.body || {};
-    if(b.status){ const st=String(b.status).slice(0,40); if(['New','In Review','Resolved'].indexOf(st)<0) return res.json({ok:false,msg:'Bad status'}); if(st==='Resolved'&&inc.status!=='Resolved') inc.resolvedAt=new Date().toISOString(); if(st!=='Resolved') inc.resolvedAt=null; inc.status=st; }
-    if(b.assignedTo!==undefined){ inc.assignedTo=String(b.assignedTo||'').slice(0,60); inc.assignedName=inc.assignedTo?String(b.assignedName||inc.assignedTo).slice(0,80):''; }
-    if(b.notes !== undefined) inc.adminNotes = String(b.notes).slice(0,2000);
-    inc.updatedAt = new Date().toISOString();
-    try{ await saveData(); }catch(e){}
-    res.json({ok:true, incident: inc});
+    const id=parseInt(req.params.id,10); if(!id) return res.json({ok:false, msg:'Not found'});
+    const q0=await pgPool.query('SELECT * FROM incidents WHERE id=$1',[id]); const cur=q0.rows[0];
+    if(!cur || (!isSuperAdmin(req.user) && String(cur.agency)!==String(agencyOf(req)))) return res.json({ok:false, msg:'Not found'});
+    const b = req.body || {}; let status=cur.status, resolvedAt=cur.resolved_at, notes=cur.admin_notes, at=cur.assigned_to, an=cur.assigned_name;
+    if(b.status){ const st=String(b.status).slice(0,40); if(['New','In Review','Resolved'].indexOf(st)<0) return res.json({ok:false,msg:'Bad status'}); if(st==='Resolved'&&cur.status!=='Resolved') resolvedAt=new Date(); if(st!=='Resolved') resolvedAt=null; status=st; }
+    if(b.notes!==undefined) notes=String(b.notes).slice(0,2000);
+    if(b.assignedTo!==undefined){ at=String(b.assignedTo||'').slice(0,60); an=at?String(b.assignedName||at).slice(0,80):''; }
+    const q=await pgPool.query('UPDATE incidents SET status=$2, resolved_at=$3, admin_notes=$4, assigned_to=$5, assigned_name=$6, updated_at=NOW() WHERE id=$1 RETURNING *',[id,status,resolvedAt,notes,at,an]);
+    res.json({ok:true, incident: incRow(q.rows[0])});
   }catch(e){ res.json({ok:false, msg:e.message}); }
 });
+
 // ADMIN ONLY - ICS Export
 app.get('/api/calendar.ics',auth,async(req,res)=>{ const aid=agencyOf(req); const meOnly=String(req.query.me||'')==='1'; let ics='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//EMSBoard//Calendar//EN\r\nCALSCALE:GREGORIAN\r\n'; const esc=(v)=>String(v||'').replace(/\n/g,' ').replace(/,/g,'\\,').replace(/;/g,'\\;'); const evs=filterAgency(events,aid); for(const e of evs){ const dt=(e.date||'').replace(/-/g,''); if(!dt) continue; const tm=(e.time||'09:00').replace(':','')+'00'; const dtstart = e.time==='All Day' ? dt : dt+'T'+tm; ics+=`BEGIN:VEVENT\r\nUID:event-${e.id}@emsboard\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z\r\nDTSTART:${dtstart}\r\nSUMMARY:${esc(e.title)}\r\nDESCRIPTION:${esc(e.notes)}\r\nEND:VEVENT\r\n`; } let myShifts=[]; try{ const _r=await pgPool.query('SELECT * FROM shifts WHERE agency=$1 ORDER BY date, time',[String(aid)]); myShifts=_r.rows.map(pgShiftToJson); }catch(e){ myShifts=filterAgency(shifts,aid); } if(meOnly){ myShifts=myShifts.filter(x=>String(x.userId)===String(req.user.id) || String(x.userName||'')===String(req.user.username) || String(x.username||'')===String(req.user.username)); } for(const sh of myShifts){ const dt=(sh.date||'').replace(/-/g,''); if(!dt) continue; const st=String(sh.startTime||sh.start||sh.time||'09:00').replace(':','')+'00'; const en=String(sh.endTime||sh.end||'17:00').replace(':','')+'00'; const title=esc(sh.title||sh.shift||'Shift')+' - '+esc(sh.userName||sh.username||''); ics+=`BEGIN:VEVENT\r\nUID:shift-${sh.id}@emsboard\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z\r\nDTSTART:${dt}T${st}\r\nDTEND:${dt}T${en}\r\nSUMMARY:${title}\r\nDESCRIPTION:${esc(sh.notes||sh.unit||'')}\r\nEND:VEVENT\r\n`; } ics+='END:VCALENDAR\r\n'; res.setHeader('Content-Type','text/calendar'); res.setHeader('Content-Disposition','attachment; filename="emsboard-calendar.ics"'); res.send(ics); }); app.get('/api/safety-message',auth,(req,res)=>res.json({ok:true,safetyMessage:getSafetyFor(agencyOf(req))}));
 app.put('/api/safety-message',auth,canPerm('dispatch.manage'),async(req,res)=>{
