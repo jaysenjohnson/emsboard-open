@@ -1260,8 +1260,8 @@ window.saveEditShift = async function(){
     // Delete old group, then re-create via same batch endpoint as Add
     var ids=window.__editingShiftIds||[editingShiftId];
     
-    var r=await fetch('/api/shifts/batch',{method:'POST',headers:{Authorization:'Bearer '+getToken(),'Content-Type':'application/json'},body:JSON.stringify({unit:unit,crew:crew,time:time,type:type,date:editDate})});
-    var d=await r.json(); if(!d.ok){ showMsg('editShiftMsg', d.msg||'Update failed', true); return; } var _failed=0; for(var j=0;j<ids.length;j++){ try{ var _dr=await fetch('/api/shifts/'+ids[j],{method:'DELETE',headers:{Authorization:'Bearer '+getToken()}}); if(!_dr.ok) _failed++; }catch(e){ _failed++; } } if(_failed){ showMsg('editShiftMsg','Saved, but '+_failed+' old row(s) could not be removed - check for a duplicate shift',true); loadData(); return; }
+    var r=await fetch('/api/shifts/batch',{method:'POST',headers:{Authorization:'Bearer '+getToken(),'Content-Type':'application/json'},body:JSON.stringify({unit:unit,crew:crew,time:time,type:type,date:editDate,edit:true})});
+    var d=await r.json(); if(!d.ok){ showMsg('editShiftMsg', d.msg||'Update failed', true); return; } var _failed=0; try{ var _gr=await fetch('/api/shifts/delete-group',{method:'POST',headers:{Authorization:'Bearer '+getToken(),'Content-Type':'application/json'},body:JSON.stringify({ids:ids,silent:true})}); var _gd=await _gr.json(); if(!_gd.ok) throw new Error('x'); }catch(e){ _failed=0; for(var j=0;j<ids.length;j++){ try{ var _dr=await fetch('/api/shifts/'+ids[j],{method:'DELETE',headers:{Authorization:'Bearer '+getToken()}}); if(!_dr.ok) _failed++; }catch(e2){ _failed++; } } } if(_failed){ showMsg('editShiftMsg','Saved, but '+_failed+' old row(s) could not be removed - check for a duplicate shift',true); loadData(); return; }
     closeEditShiftModal(); showMsg('topMsg','✅ Shift updated!',false); loadData();
   }catch(e){ showMsg('editShiftMsg', e.message, true); }
 };
