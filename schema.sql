@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 9JCkRi5FzBp622pWsislagdJ6YF8q2MwqnzrgonBN2Z2pbXusutMR6fEj6IrAVF
+\restrict QyrB34brAFuysiGkTRoxfBOLjog4S7idTH4mJKsJW7wZ2gzUTCuMAOQ2VZA1OWk
 
 -- Dumped from database version 17.12 (Debian 17.12-0+deb13u1)
 -- Dumped by pg_dump version 17.12 (Debian 17.12-0+deb13u1)
@@ -192,16 +192,6 @@ CREATE TABLE public.app_settings (
     key text NOT NULL,
     value jsonb NOT NULL,
     updated_at timestamp with time zone DEFAULT now()
-);
-
-
---
--- Name: emsboard_app_data; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.emsboard_app_data (
-    id integer NOT NULL,
-    data jsonb
 );
 
 
@@ -1365,14 +1355,6 @@ ALTER TABLE ONLY public.app_counters
 
 
 --
--- Name: emsboard_app_data app_data_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.emsboard_app_data
-    ADD CONSTRAINT app_data_pkey PRIMARY KEY (id);
-
-
---
 -- Name: app_settings app_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1930,5 +1912,5 @@ ALTER TABLE ONLY public.fto_ratings
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 9JCkRi5FzBp622pWsislagdJ6YF8q2MwqnzrgonBN2Z2pbXusutMR6fEj6IrAVF
+\unrestrict QyrB34brAFuysiGkTRoxfBOLjog4S7idTH4mJKsJW7wZ2gzUTCuMAOQ2VZA1OWk
 

@@ -236,7 +236,6 @@ async function initDB(){
   if(!pgPool) return;
   try{
     await (async()=>{
-      await pgPool.query(`CREATE TABLE IF NOT EXISTS emsboard_app_data (id INT PRIMARY KEY, data JSONB)`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS access_requests (id TEXT PRIMARY KEY, data JSONB, updated_at TIMESTAMPTZ DEFAULT NOW())`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS public.shift_requests (id serial PRIMARY KEY, agency_id text NOT NULL, type text NOT NULL, status text NOT NULL DEFAULT 'PENDING', requester_id integer NOT NULL, requester_name text DEFAULT '', peer_id integer, peer_name text DEFAULT '', shift_id integer, peer_shift_id integer, start_date text DEFAULT '', end_date text DEFAULT '', reason text DEFAULT '', peer_response text DEFAULT '', decided_by text DEFAULT '', decided_at timestamp with time zone, decision_note text DEFAULT '', created_at timestamp with time zone DEFAULT now())`);
 await pgPool.query(`CREATE TABLE IF NOT EXISTS incidents (id SERIAL PRIMARY KEY, agency TEXT NOT NULL, title TEXT NOT NULL, date TEXT, time TEXT, location TEXT DEFAULT '', type TEXT DEFAULT 'Other', severity TEXT DEFAULT 'Low', people_involved TEXT DEFAULT '', description TEXT DEFAULT '', actions_taken TEXT DEFAULT '', reporter TEXT, reporter_id TEXT, reporter_name TEXT, status TEXT DEFAULT 'New', admin_notes TEXT DEFAULT '', assigned_to TEXT DEFAULT '', assigned_name TEXT DEFAULT '', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ, resolved_at TIMESTAMPTZ)`);
@@ -275,23 +274,6 @@ await pgPool.query(`CREATE TABLE IF NOT EXISTS shifts (id SERIAL PRIMARY KEY, ag
 await pgPool.query('ALTER TABLE shifts ADD COLUMN IF NOT EXISTS draft BOOLEAN NOT NULL DEFAULT false');
 await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_shifts_agency ON shifts (agency)`);
 await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_shifts_date ON shifts (date)`);
-      const r=await pgPool.query(`SELECT data FROM emsboard_app_data WHERE id=1`);
-      if(r.rows.length>0 && r.rows[0].data){
-        const s=r.rows[0].data;
-        if(s.users && s.users.length>=USERS.length){
-          USERS=s.users; USERS.forEach(u=>{ if(!u.agencyId) u.agencyId=DEFAULT_AGENCY_ID; }); [events, shifts, incidents, fleetUnits, MESSAGES].forEach(arr=>{ (arr||[]).forEach(x=>{ if(!x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); passes=s.passes||passes; if(s.messageConfigByAgency)messageConfigByAgency=s.messageConfigByAgency; if(s.coverageConfigsByAgency)coverageConfigsByAgency=s.coverageConfigsByAgency; if(s.holidayThemes) holidayThemes={...DEFAULTS.holidayThemes, ...s.holidayThemes}; if(s.holidayThemesByAgency) holidayThemesByAgency=s.holidayThemesByAgency; if(!holidayThemesByAgency[DEFAULT_AGENCY_ID]) holidayThemesByAgency[DEFAULT_AGENCY_ID]={...holidayThemes}; weather=s.weather||weather; shifts=s.shifts||shifts; unitStatuses=s.unitStatuses||{}; fleetUnits=s.fleetUnits||[]; nextFleetUnitId=s.nextFleetUnitId||(fleetUnits.reduce((m,u)=>Math.max(m,u.id||0),0)+1); safetyMessage=s.safetyMessage||safetyMessage; safetyMessagesByAgency=s.safetyMessagesByAgency||{}; trainingLinksByAgency=s.trainingLinksByAgency||{}; roadSiteByAgency=s.roadSiteByAgency||{}; roadApiByAgency=s.roadApiByAgency||{}; weatherCfgByAgency=s.weatherCfgByAgency||{}; locationCfgByAgency=s.locationCfgByAgency||{}; if(!safetyMessagesByAgency[DEFAULT_AGENCY_ID] && safetyMessage) safetyMessagesByAgency[DEFAULT_AGENCY_ID]=safetyMessage; events=s.events||events;
-    if(Array.isArray(s.notifications)) notifications=s.notifications; if(s.userNotificationPrefs) userNotificationPrefs=s.userNotificationPrefs; if(s.notificationRead) notificationRead=s.notificationRead; if(s.notificationDeleted) notificationDeleted=s.notificationDeleted; if(s.nextNotificationId) nextNotificationId=s.nextNotificationId; if(Array.isArray(s.weatherAlerts)) weatherAlerts=s.weatherAlerts; if(s.seenWeatherAlertIds && typeof s.seenWeatherAlertIds==='object' && !Array.isArray(s.seenWeatherAlertIds)) seenWeatherAlertIds=s.seenWeatherAlertIds; if(s.lastNwsSync) lastNwsSync=s.lastNwsSync; if(s.seenCoverageGaps && typeof s.seenCoverageGaps==='object') seenCoverageGaps=s.seenCoverageGaps; if(s.lastCoverageCheck) lastCoverageCheck=s.lastCoverageCheck; if(s.coverageConfig) COVERAGE_CONFIG={...COVERAGE_CONFIG, ...s.coverageConfig}; if(s.coverageConfigs && typeof s.coverageConfigs==='object') coverageConfigsByAgency=s.coverageConfigs; if(Array.isArray(s.messages)) MESSAGES=s.messages; if(Array.isArray(s.profilePosts)) profilePosts=s.profilePosts; if(s.nextProfilePostId) nextProfilePostId=s.nextProfilePostId; if(s.nextMessageId) nextMessageId=s.nextMessageId; if(s.messageConfig) MESSAGE_CONFIG={...MESSAGE_CONFIG, ...s.messageConfig}; 
-[shifts, events, incidents, fleetUnits, MESSAGES, notifications].forEach(arr=>{ (arr||[]).forEach(x=>{ if(x && !x.agencyId) x.agencyId=DEFAULT_AGENCY_ID; }); }); Object.keys(unitStatuses||{}).forEach(k=>{ if(unitStatuses[k] && !unitStatuses[k].agencyId) unitStatuses[k].agencyId=DEFAULT_AGENCY_ID; }); if(safetyMessage && !safetyMessage.agencyId) safetyMessage.agencyId=DEFAULT_AGENCY_ID;
-          nextUserId=s.nextUserId||nextUserId; nextShiftId=s.nextShiftId||nextShiftId; nextEventId=s.nextEventId||nextEventId;
-          if(s.lastWsdotSync) lastWsdotSync=s.lastWsdotSync;
-          if(s.lastWeatherSync) lastWeatherSync=s.lastWeatherSync;
-          if(s.lastAqiSync) lastAqiSync=s.lastAqiSync;
-          if(s.lastLookoutSync) lastLookoutSync=s.lastLookoutSync;
-          if(s.lastCalSync) lastCalSync=s.lastCalSync;
-        }
-      } else {
-        await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO NOTHING`,[JSON.stringify({users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,roadSiteByAgency,roadApiByAgency,weatherCfgByAgency,locationCfgByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,nextUserId,nextShiftId,nextEventId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,coverageConfigs:coverageConfigsByAgency})]);
-      }
       await loadUsersFromTable(); await loadFleetPassesFromTable(); await loadNotificationsFromTable(); await loadConfigsFromTable(); await loadSeenGapsFromTable(); await loadFtoFromTable(); await loadMessagingFromTable(); dbReady=true;
     })(); }catch(e){ console.error('[initDB] failed, retrying in 10s:',e.message); setTimeout(initDB,10000); }
 }
@@ -308,7 +290,6 @@ let MESSAGES=[];
 let profilePosts=[]; let nextProfilePostId=1; let nextMessageId=1; let MESSAGE_CONFIG={retentionDays:0};
 let COVERAGE_CONFIG = { minAmbulances: 9, minWheelchairs: 4, minPerAmbulance: 2, minPerWheelchair: 1 };
 let weatherAlerts = []; let weatherByAgency={}; let weatherAlertsByAgency={}; // active NWS alerts from api.weather.gov
-let seenWeatherAlertIds = {}; // id -> true, prevents re-notify
 let lastNwsSync = null;
 let seenCoverageGaps = {};
 let lastCoverageCheck = null;
@@ -462,8 +443,7 @@ async function _syncIf(name,stateFn,fn){
   if(_errCount===before) _syncSigs[name]=sig;
 }
 async function _saveDataImpl(){ if(!dbReady){ console.warn('[saveData] blocked: DB not loaded yet'); return; }
-  const payload={users:USERS,passes,weather,shifts,safetyMessage,safetyMessagesByAgency,trainingLinksByAgency,roadSiteByAgency,roadApiByAgency,weatherCfgByAgency,locationCfgByAgency,events,unitStatuses,fleetUnits,nextFleetUnitId,holidayThemes,holidayThemesByAgency,messageConfigByAgency,coverageConfigsByAgency,nextUserId,nextShiftId,nextEventId,lastWsdotSync,lastWeatherSync,lastAqiSync,lastLookoutSync,lastCalSync,notifications,userNotificationPrefs,notificationRead,notificationDeleted,nextNotificationId,weatherAlerts,seenWeatherAlertIds,lastNwsSync,seenCoverageGaps,lastCoverageCheck,coverageConfig:COVERAGE_CONFIG,messages:MESSAGES,nextMessageId,profilePosts,nextProfilePostId,messageConfig:MESSAGE_CONFIG};
-  if(pgPool){ try{ await pgPool.query(`INSERT INTO emsboard_app_data (id,data) VALUES (1,$1) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data`,[JSON.stringify(payload)]); }catch(e){ console.error('[saveData] pg error', e && e.message); } } await _syncIf('users',()=>[USERS],syncUsersToTable); await _syncIf('fleet',()=>[fleetUnits,nextFleetUnitId,passes],syncFleetPassesToTable); await _syncIf('notif',()=>[nextNotificationId,notificationDeleted,notificationRead,notifications,userNotificationPrefs],syncNotificationsToTable); await _syncIf('configs',()=>[coverageConfigsByAgency,holidayThemesByAgency,safetyMessagesByAgency,messageConfigByAgency,unitStatuses,_CFG_COUNTERS.map(_cfgGet),_CFG_SYNCS.map(_cfgGet)],syncConfigsToTable);
+await _syncIf('users',()=>[USERS],syncUsersToTable); await _syncIf('fleet',()=>[fleetUnits,nextFleetUnitId,passes],syncFleetPassesToTable); await _syncIf('notif',()=>[nextNotificationId,notificationDeleted,notificationRead,notifications,userNotificationPrefs],syncNotificationsToTable); await _syncIf('configs',()=>[coverageConfigsByAgency,holidayThemesByAgency,safetyMessagesByAgency,messageConfigByAgency,unitStatuses,_CFG_COUNTERS.map(_cfgGet),_CFG_SYNCS.map(_cfgGet)],syncConfigsToTable);
  await _syncIf('gaps',()=>[seenCoverageGaps],syncSeenGapsToTable); await _syncIf('fto',()=>[ftoRecords],syncFtoToTable); await syncMessagingToTable();
 }
 var _saveChain=null;
