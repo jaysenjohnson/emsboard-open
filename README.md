@@ -99,10 +99,10 @@ A TV key can only read the dashboard, agency and weather data.
 
 No API keys go in files or environment variables. Enter them in Settings, where they are saved in the database and never shown back in full:
 
-- Air quality: paste your AirNow key under Settings > Integrations.
-- Road conditions: pick your main state under Settings > Road Conditions, then paste each state's API key under Live feeds.
+- Air quality: paste your AirNow key under Settings > Weather.
+- Road conditions: choose your state's feed under Settings > Roads, then paste its API key.
 
-Email (password resets, notifications, emailed sign-in codes) stays off until SMTP is configured in Settings.
+Email (password resets, notifications, emailed sign-in codes) stays off until SMTP is configured under Settings > System > Email (SMTP), which only a Site Admin can open.
 
 Two-step sign-in secrets are encrypted in the database with a key
 derived from `JWT_SECRET`. To use a separate key, set `MFA_KEY`.
@@ -119,11 +119,11 @@ derived from `JWT_SECRET`. To use a separate key, set `MFA_KEY`.
 
 ## Live road conditions
 
-Settings > Road Conditions: pick your main state (this sets the official-site link). Each state with a supported feed gets its own tab under Live feeds, and you can add more than one, for example WA and ID for an agency whose roads run up to Lookout Pass.
+Settings > Roads: choose a state from the State feed list. You can set up more than one state, for example WA and ID for an agency whose roads run up to Lookout Pass.
 
 1. Get a free developer key from the state (the card links to the sign-up page).
-2. Paste the key, click Save, then Test connection.
-3. Tick the roads and passes your crews follow. To shorten a name, type your own in the Show on board as box, then click Save selection & sync.
+2. Paste the key and click Save key, then click Test and list roads.
+3. Tick the roads and passes your crews follow. To shorten a name, type your own in the Display name box, then click Sync now.
 
 Selected roads refresh every 10 minutes on the Dashboard, TV display and mobile page. Keys are stored in your database, never in code or environment variables. Roads you add by hand are never touched. If one state's feed is down, its last roads stay on the board and the other states keep updating.
 
@@ -134,13 +134,13 @@ Selected roads refresh every 10 minutes on the Dashboard, TV display and mobile 
 | UT | UDOT Traffic | Unverified against live data |
 | WI | Wisconsin 511 | Unverified against live data |
 | AK | Alaska 511 | Unverified against live data |
-| OR | ODOT TripCheck | Unverified, endpoint may need the Advanced field |
+| OR | ODOT TripCheck | Unverified, endpoint may need the Custom endpoint field |
 
-Every other state shows a link to its official road-conditions site. If a state changes its API address, use the Advanced custom endpoint field (put {KEY} where the key goes).
+Every other state shows a link to its official road-conditions site. If a state changes its API address, use the Custom endpoint field (put {KEY} where the key goes).
 
 ## Weather and air quality
 
-Settings > Integrations > Weather & Air Quality. Weather uses your agency's city by default (Open-Meteo, no key). You can look up and use a different location, choose the air-quality source (Open-Meteo, or AirNow with a free key from docs.airnowapi.org), choose °F/mph or °C/km/h, and switch National Weather Service alerts (US only) on or off. Keys are saved in the database, not in files.
+Settings > Weather. Weather uses your agency's city by default (Open-Meteo, no key). You can look up and use a different location, choose the air-quality source (Open-Meteo, or AirNow with a free key from docs.airnowapi.org), choose °F/mph or °C/km/h, and switch National Weather Service alerts (US only) on or off. Keys are saved in the database, not in files.
 
 ## Notes
 
