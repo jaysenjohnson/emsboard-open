@@ -497,8 +497,10 @@ function parseICS(icsText){
   return out;
 }
 
+// app_version: reported by /api/health
+const APP_VERSION=(()=>{ try{ return String(require('./package.json').version||''); }catch(e){ return ''; } })();
 app.get('/api/health', (req,res)=>res.json({
-  ok:true, time: agencyTime(), db: !!pgPool, dbReady, users: USERS.length, events: events.length,
+  version:APP_VERSION, ok:true, time: agencyTime(), db: !!pgPool, dbReady, users: USERS.length, events: events.length,
   lastCalSync
 }));
 

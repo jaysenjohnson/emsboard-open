@@ -1,4 +1,4 @@
-import { COPYRIGHT_LINE } from './About.jsx';
+import { COPYRIGHT_LINE, useAppVersion } from './About.jsx';
 import { useState } from 'react';
 import { api } from '../api.js';
 import MfaFlow from './MfaFlow.jsx';
@@ -6,6 +6,7 @@ import ForgotPassword from './ForgotPassword.jsx';
 import { getTrust } from './MfaParts.jsx';
 
 export default function Login({ onDone }) {
+  const version = useAppVersion();
   const [u, setU] = useState(''); const [p, setP] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [mfa, setMfa] = useState(null); const [forgot, setForgot] = useState(false); const [note, setNote] = useState('');
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr('');
@@ -39,7 +40,7 @@ export default function Login({ onDone }) {
           <div className="lg-alt"><button type="button" className="linkish" onClick={() => { setForgot(true); setErr(''); setNote(''); }}>Forgot password?</button></div>
           <div className="lg-alt">New agency? <a href="/request-access">Request access</a></div>
         </form>}
-        <div className="lg-foot muted small">{COPYRIGHT_LINE}<br />EMSBoard is a situational-awareness display and does not replace official dispatch, CAD or agency protocols.</div>
+        <div className="lg-foot muted small">{version ? 'EMSBoard ' + version + ' · ' : ''}{COPYRIGHT_LINE}<br />EMSBoard is a situational-awareness display and does not replace official dispatch, CAD or agency protocols.</div>
       </main>
     </div>
   );
