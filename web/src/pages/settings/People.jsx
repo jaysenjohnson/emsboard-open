@@ -42,7 +42,7 @@ function UserModal({ u, me, onClose, onSaved }) {
         {isNew && inp('password', 'Temporary password', 'password')}
         {inp('email', 'Email', 'email')}{inp('phone', 'Phone', 'tel')}
         <label>Role<select className="f" value={f.role} onChange={set('role')} disabled={self}>{roles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select><span className="hint">{(ROLES.find((x) => x[0] === f.role) || [])[2]}</span></label>
-        <label>Position<select className="f" value={f.position || 'EMT'} onChange={set('position')}>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
+        <label>Position<select className="f" value={f.position || ''} onChange={set('position')}><option value="">Not set</option>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select></label>
         {!isNew && <label>Status<select className="f" value={f.status} onChange={set('status')} disabled={self}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>}
         <label className="inl"><input type="checkbox" checked={!!f.isFto} onChange={set('isFto')} /> FTO</label>
         <label className="inl"><input type="checkbox" checked={!!f.isTrainee} onChange={set('isTrainee')} /> Trainee</label>

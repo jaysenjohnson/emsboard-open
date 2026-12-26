@@ -10,4 +10,6 @@ export const ROLES = [
   ['admin', 'Site Admin', 'Full control of every agency and the whole site.']
 ];
 export const roleLabel = (r) => (ROLES.find((x) => x[0] === r) || [0, r || ''])[1];
-export const POSITIONS = ['Driver', 'EMT', 'AEMT', 'Paramedic', 'Trainee', 'EMT/FTO', 'Paramedic/FTO', 'FTO', 'EMT/Supervisor', 'Paramedic/Supervisor', 'Supervisor', 'Operations Manager', 'General Manager', 'Ride-Along', 'Other'];
+export const POSITIONS = ['Driver', 'EMT', 'AEMT', 'Paramedic', 'Operations Manager', 'General Manager', 'Ride-Along', 'Other'];
+// A person's title line: their position, Supervisor when that is their role, then the FTO and Trainee tick boxes.
+export const titleOf = (u) => [u && u.position, u && u.role === 'supervisor' && 'Supervisor', u && u.isFto && 'FTO', u && u.isTrainee && 'Trainee'].filter(Boolean).join(' · ');

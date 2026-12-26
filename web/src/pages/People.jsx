@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Avatar from '../components/Avatar.jsx';
+import { titleOf } from '../lib/perm.js';
 
 export default function People() {
   const [list, setList] = useState(null); const [q, setQ] = useState('');
@@ -13,7 +14,7 @@ export default function People() {
       <input className="f" style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
       {!list ? <div className="muted">Loading…</div> : (
         <div className="people-grid">{shown.map((u) => (
-          <Link className="card person" key={u.id} to={'/people/' + u.id}><Avatar user={u} size={44} /><div><b>{u.name}</b><div className="muted small">{u.position || u.role}{u.sharedFrom ? ' · from ' + (u.sharedFromName || u.sharedFrom) : ''}</div></div></Link>
+          <Link className="card person" key={u.id} to={'/people/' + u.id}><Avatar user={u} size={44} /><div><b>{u.name}</b><div className="muted small">{titleOf(u) || u.role}{u.sharedFrom ? ' · from ' + (u.sharedFromName || u.sharedFrom) : ''}</div></div></Link>
         ))}{shown.length === 0 && <div className="muted">No one matches.</div>}</div>
       )}
     </div>

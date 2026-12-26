@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import About from './About.jsx';
 import Avatar from './Avatar.jsx';
+import { titleOf } from '../lib/perm.js';
 
 const MODES = [['device', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
 
@@ -20,7 +21,7 @@ export default function Account({ user, onLogout, theme }) {
         <div className="pop acct">
           <Link className="acct-head" to="/people/me" onClick={() => setOpen(false)}>
             <Avatar user={user} size={44} />
-            <span><b>{name}</b><span className="muted small">{[user.position, user.username].filter(Boolean).join(' · ')}</span></span>
+            <span><b>{name}</b><span className="muted small">{[titleOf(user), user.username].filter(Boolean).join(' · ')}</span></span>
           </Link>
           <Link className="menu-item" to="/people/me" onClick={() => setOpen(false)}>My profile</Link>
           {theme && (

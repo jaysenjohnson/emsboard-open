@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import Avatar from '../components/Avatar.jsx';
 import { shrinkImage } from '../lib/image.js';
-import { can, roleLabel } from '../lib/perm.js';
+import { can, roleLabel, titleOf } from '../lib/perm.js';
 
 const VIS = [['agency', '🌐', 'Everyone in my agency'], ['supervisors', '👥', 'Supervisors and admins'], ['admins', '🔒', 'Admins only']];
 const WALL = [['agency', '🌐', 'Everyone can post'], ['none', '🔒', 'Only me']];
@@ -118,7 +118,7 @@ export default function Profile({ user: me, onMeChanged }) {
   async function savePriv(next) { setPriv(next); const r = await api('/api/profile/me', { method: 'PATCH', body: { privacy: next } }); setMsg(r.ok ? 'Privacy saved' : r.msg || 'Failed'); }
   const name = ((p.firstName || '') + ' ' + (p.lastName || '')).trim() || p.username;
   const pick = (ref, kind) => <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(kind, f); }} />;
-  const chips = [p.position, p.role !== p.position && p.role !== 'member' ? roleLabel(p.role) : '', p.shift ? 'Shift ' + p.shift : '', p.home_base].filter(Boolean);
+  const chips = [titleOf(p), p.role !== p.position && p.role !== 'member' && !titleOf(p).split(' · ').includes(roleLabel(p.role)) ? roleLabel(p.role) : '', p.shift ? 'Shift ' + p.shift : '', p.home_base].filter(Boolean);
   const sees = (lvl) => !preview || lvl === 'agency' || (lvl === 'supervisors' && ['supervisor', 'agency_admin', 'admin'].includes(preview)) || (lvl === 'admins' && ['agency_admin', 'admin'].includes(preview));
   const shown = { phone: sees(priv.phone) ? p.phone : '', email: sees(priv.email) ? p.email : '' };
   return (
