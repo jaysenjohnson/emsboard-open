@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict tUgc04bQcWg7exe6gUCJ19EqhJZkfwwJrpVZWu22DKCgGV0uMFzImlHPIqo4xDV
+\restrict 9JCkRi5FzBp622pWsislagdJ6YF8q2MwqnzrgonBN2Z2pbXusutMR6fEj6IrAVF
 
 -- Dumped from database version 17.12 (Debian 17.12-0+deb13u1)
 -- Dumped by pg_dump version 17.12 (Debian 17.12-0+deb13u1)
@@ -74,7 +74,10 @@ CREATE TABLE public.agencies (
     weather_lat double precision,
     weather_lon double precision,
     timezone text DEFAULT 'America/Los_Angeles'::text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    default_theme text DEFAULT 'device'::text NOT NULL,
+    parent_id text,
+    CONSTRAINT agencies_default_theme_check CHECK ((default_theme = ANY (ARRAY['light'::text, 'dark'::text, 'device'::text])))
 );
 
 
@@ -193,51 +196,11 @@ CREATE TABLE public.app_settings (
 
 
 --
--- Name: employee_certs; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.employee_certs (
-    employee_id integer NOT NULL,
-    "position" integer NOT NULL,
-    cert_type text DEFAULT ''::text,
-    expiry text DEFAULT ''::text
-);
-
-
---
--- Name: employees; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.employees (
-    id integer NOT NULL,
-    agency_id text DEFAULT '__AGENCY_ID__'::text NOT NULL,
-    name text NOT NULL,
-    phone text DEFAULT ''::text,
-    email text DEFAULT ''::text,
-    role text DEFAULT 'EMT'::text,
-    station text DEFAULT ''::text,
-    hire_date text DEFAULT ''::text,
-    status text DEFAULT 'Active'::text,
-    notes text DEFAULT ''::text
-);
-
-
---
 -- Name: emsboard_app_data; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.emsboard_app_data (
     id integer NOT NULL,
-    data jsonb
-);
-
-
---
--- Name: emsboard_app_data_bak_premsgpurge; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.emsboard_app_data_bak_premsgpurge (
-    id integer,
     data jsonb
 );
 
@@ -283,6 +246,114 @@ ALTER SEQUENCE public.events_id_seq OWNED BY public.events.id;
 
 
 --
+-- Name: fleet_check_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fleet_check_items (
+    id integer NOT NULL,
+    agency text NOT NULL,
+    section text NOT NULL,
+    name text NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    unit_type text DEFAULT ''::text NOT NULL,
+    CONSTRAINT fleet_check_items_section_check CHECK ((section = ANY (ARRAY['VEHICLE'::text, 'EQUIPMENT'::text, 'SUPPLY'::text])))
+);
+
+
+--
+-- Name: fleet_check_items_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.fleet_check_items_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: fleet_check_items_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.fleet_check_items_id_seq OWNED BY public.fleet_check_items.id;
+
+
+--
+-- Name: fleet_check_results; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fleet_check_results (
+    id integer NOT NULL,
+    check_id integer NOT NULL,
+    section text NOT NULL,
+    item text NOT NULL,
+    status text NOT NULL
+);
+
+
+--
+-- Name: fleet_check_results_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.fleet_check_results_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: fleet_check_results_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.fleet_check_results_id_seq OWNED BY public.fleet_check_results.id;
+
+
+--
+-- Name: fleet_checks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fleet_checks (
+    id integer NOT NULL,
+    agency text NOT NULL,
+    unit text NOT NULL,
+    check_date date NOT NULL,
+    checked_by_id integer,
+    checked_by text DEFAULT ''::text NOT NULL,
+    odometer integer,
+    fuel integer,
+    notes text DEFAULT ''::text NOT NULL,
+    problems integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: fleet_checks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.fleet_checks_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: fleet_checks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.fleet_checks_id_seq OWNED BY public.fleet_checks.id;
+
+
+--
 -- Name: fleet_units; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -296,7 +367,7 @@ CREATE TABLE public.fleet_units (
     model text DEFAULT ''::text,
     vin text DEFAULT ''::text,
     plate text DEFAULT ''::text,
-    station text DEFAULT ''::text,
+    station text DEFAULT 'Spokane'::text,
     odometer double precision DEFAULT 0,
     fuel double precision DEFAULT 100,
     last_service text DEFAULT ''::text,
@@ -312,6 +383,38 @@ CREATE TABLE public.fleet_units (
 
 
 --
+-- Name: fto_phase_status; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fto_phase_status (
+    agency_id text NOT NULL,
+    trainee_id integer NOT NULL,
+    book text NOT NULL,
+    phase integer NOT NULL,
+    due_date date,
+    fto_signed_by text,
+    fto_signed_at timestamp with time zone,
+    sup_signed_by text,
+    sup_signed_at timestamp with time zone
+);
+
+
+--
+-- Name: fto_ratings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fto_ratings (
+    record_id text NOT NULL,
+    phase integer NOT NULL,
+    grp integer NOT NULL,
+    item integer NOT NULL,
+    status text DEFAULT 'Not Started'::text NOT NULL,
+    note text DEFAULT ''::text NOT NULL,
+    rated_at text DEFAULT ''::text NOT NULL
+);
+
+
+--
 -- Name: fto_records; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -323,7 +426,6 @@ CREATE TABLE public.fto_records (
     trainee_id integer,
     fto text DEFAULT ''::text,
     date text DEFAULT ''::text,
-    data jsonb DEFAULT '{}'::jsonb NOT NULL,
     notes text DEFAULT ''::text,
     updated_by text DEFAULT ''::text,
     updated_at timestamp with time zone
@@ -331,47 +433,39 @@ CREATE TABLE public.fto_records (
 
 
 --
--- Name: fto_supervisor_deleted; Type: TABLE; Schema: public; Owner: -
+-- Name: incidents; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.fto_supervisor_deleted (
-    agency_id text DEFAULT '__AGENCY_ID__'::text NOT NULL,
-    name text NOT NULL
-);
-
-
---
--- Name: fto_supervisor_notes; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.fto_supervisor_notes (
-    agency_id text NOT NULL,
-    notes text DEFAULT ''::text NOT NULL
-);
-
-
---
--- Name: fto_supervisor_trainees; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.fto_supervisor_trainees (
+CREATE TABLE public.incidents (
     id integer NOT NULL,
-    agency_id text DEFAULT '__AGENCY_ID__'::text NOT NULL,
-    name text NOT NULL,
-    start_date text DEFAULT ''::text,
-    phase integer DEFAULT 1,
-    progress double precision DEFAULT 0,
-    notes text DEFAULT ''::text,
-    fto text DEFAULT ''::text,
-    updated_at timestamp with time zone
+    agency text NOT NULL,
+    title text NOT NULL,
+    date text,
+    "time" text,
+    location text DEFAULT ''::text,
+    type text DEFAULT 'Other'::text,
+    severity text DEFAULT 'Low'::text,
+    people_involved text DEFAULT ''::text,
+    description text DEFAULT ''::text,
+    actions_taken text DEFAULT ''::text,
+    reporter text,
+    reporter_id text,
+    reporter_name text,
+    status text DEFAULT 'New'::text,
+    admin_notes text DEFAULT ''::text,
+    assigned_to text DEFAULT ''::text,
+    assigned_name text DEFAULT ''::text,
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone,
+    resolved_at timestamp with time zone
 );
 
 
 --
--- Name: fto_supervisor_trainees_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: incidents_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
-CREATE SEQUENCE public.fto_supervisor_trainees_id_seq
+CREATE SEQUENCE public.incidents_id_seq
     AS integer
     START WITH 1
     INCREMENT BY 1
@@ -381,10 +475,10 @@ CREATE SEQUENCE public.fto_supervisor_trainees_id_seq
 
 
 --
--- Name: fto_supervisor_trainees_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: incidents_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
-ALTER SEQUENCE public.fto_supervisor_trainees_id_seq OWNED BY public.fto_supervisor_trainees.id;
+ALTER SEQUENCE public.incidents_id_seq OWNED BY public.incidents.id;
 
 
 --
@@ -418,6 +512,108 @@ CREATE TABLE public.messages (
     forwarded boolean DEFAULT false,
     deleted_for text[] DEFAULT '{}'::text[] NOT NULL
 );
+
+
+--
+-- Name: mfa_email_codes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mfa_email_codes (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    code_hash text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    used_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: mfa_email_codes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mfa_email_codes_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: mfa_email_codes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.mfa_email_codes_id_seq OWNED BY public.mfa_email_codes.id;
+
+
+--
+-- Name: mfa_recovery_codes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mfa_recovery_codes (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    code_hash text NOT NULL,
+    used_at timestamp with time zone
+);
+
+
+--
+-- Name: mfa_recovery_codes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mfa_recovery_codes_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: mfa_recovery_codes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.mfa_recovery_codes_id_seq OWNED BY public.mfa_recovery_codes.id;
+
+
+--
+-- Name: mfa_trusted_devices; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.mfa_trusted_devices (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    token_hash text NOT NULL,
+    label text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    last_used_at timestamp with time zone
+);
+
+
+--
+-- Name: mfa_trusted_devices_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.mfa_trusted_devices_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: mfa_trusted_devices_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.mfa_trusted_devices_id_seq OWNED BY public.mfa_trusted_devices.id;
 
 
 --
@@ -458,6 +654,28 @@ CREATE TABLE public.notifications (
 
 
 --
+-- Name: parent_admins; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.parent_admins (
+    user_id integer NOT NULL,
+    parent_id text NOT NULL
+);
+
+
+--
+-- Name: parent_companies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.parent_companies (
+    id text NOT NULL,
+    name text NOT NULL,
+    logo text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: passes; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -490,6 +708,43 @@ CREATE SEQUENCE public.passes_id_seq
 --
 
 ALTER SEQUENCE public.passes_id_seq OWNED BY public.passes.id;
+
+
+--
+-- Name: password_resets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.password_resets (
+    id integer NOT NULL,
+    user_id integer,
+    ip text DEFAULT ''::text NOT NULL,
+    code_hash text DEFAULT ''::text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    sent boolean DEFAULT false NOT NULL,
+    used_at timestamp with time zone,
+    expires_at timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: password_resets_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.password_resets_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: password_resets_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.password_resets_id_seq OWNED BY public.password_resets.id;
 
 
 --
@@ -529,6 +784,27 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: security_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.security_settings (
+    id integer NOT NULL,
+    trust_days integer DEFAULT 30 NOT NULL,
+    max_attempts integer DEFAULT 5 NOT NULL,
+    lockout_minutes integer DEFAULT 10 NOT NULL,
+    email_code_minutes integer DEFAULT 10 NOT NULL,
+    recovery_code_count integer DEFAULT 10 NOT NULL,
+    issuer text DEFAULT 'EMSBoard'::text NOT NULL,
+    required boolean DEFAULT true NOT NULL,
+    reset_enabled boolean DEFAULT true NOT NULL,
+    reset_minutes integer DEFAULT 15 NOT NULL,
+    reset_per_account_hour integer DEFAULT 3 NOT NULL,
+    reset_per_ip_hour integer DEFAULT 10 NOT NULL,
+    CONSTRAINT security_settings_id_check CHECK ((id = 1))
+);
+
+
+--
 -- Name: seen_coverage_gaps; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -550,6 +826,52 @@ CREATE TABLE public.seen_weather_alerts (
     certainty text DEFAULT ''::text NOT NULL,
     seen_at timestamp with time zone DEFAULT now() NOT NULL
 );
+
+
+--
+-- Name: shift_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.shift_requests (
+    id integer NOT NULL,
+    agency_id text NOT NULL,
+    type text NOT NULL,
+    status text DEFAULT 'PENDING'::text NOT NULL,
+    requester_id integer NOT NULL,
+    requester_name text DEFAULT ''::text,
+    peer_id integer,
+    peer_name text DEFAULT ''::text,
+    shift_id integer,
+    peer_shift_id integer,
+    start_date text DEFAULT ''::text,
+    end_date text DEFAULT ''::text,
+    reason text DEFAULT ''::text,
+    peer_response text DEFAULT ''::text,
+    decided_by text DEFAULT ''::text,
+    decided_at timestamp with time zone,
+    decision_note text DEFAULT ''::text,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: shift_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.shift_requests_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: shift_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.shift_requests_id_seq OWNED BY public.shift_requests.id;
 
 
 --
@@ -583,7 +905,8 @@ CREATE TABLE public.shifts (
     assigned_to text,
     notes text,
     description text,
-    created_at timestamp with time zone DEFAULT now()
+    created_at timestamp with time zone DEFAULT now(),
+    draft boolean DEFAULT false NOT NULL
 );
 
 
@@ -618,6 +941,150 @@ CREATE TABLE public.sync_state (
 
 
 --
+-- Name: training_cert_kinds; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.training_cert_kinds (
+    id integer NOT NULL,
+    agency_id text NOT NULL,
+    name text NOT NULL,
+    sort_order integer DEFAULT 0 NOT NULL
+);
+
+
+--
+-- Name: training_cert_kinds_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.training_cert_kinds_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: training_cert_kinds_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.training_cert_kinds_id_seq OWNED BY public.training_cert_kinds.id;
+
+
+--
+-- Name: training_cert_kinds_seeded; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.training_cert_kinds_seeded (
+    agency_id text NOT NULL
+);
+
+
+--
+-- Name: training_certs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.training_certs (
+    id integer NOT NULL,
+    agency_id text NOT NULL,
+    user_id integer NOT NULL,
+    kind text NOT NULL,
+    name text DEFAULT ''::text NOT NULL,
+    number text DEFAULT ''::text NOT NULL,
+    issued date,
+    expires date,
+    notes text DEFAULT ''::text NOT NULL,
+    created_by integer,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: training_certs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.training_certs_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: training_certs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.training_certs_id_seq OWNED BY public.training_certs.id;
+
+
+--
+-- Name: training_files; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.training_files (
+    id integer NOT NULL,
+    agency_id text NOT NULL,
+    owner_type text NOT NULL,
+    owner_id text NOT NULL,
+    original_name text NOT NULL,
+    stored_name text NOT NULL,
+    mime text DEFAULT ''::text NOT NULL,
+    size integer DEFAULT 0 NOT NULL,
+    uploaded_by integer,
+    uploaded_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Name: training_files_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.training_files_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: training_files_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.training_files_id_seq OWNED BY public.training_files.id;
+
+
+--
+-- Name: training_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.training_settings (
+    agency_id text NOT NULL,
+    cert_warn_days integer DEFAULT 60 NOT NULL
+);
+
+
+--
+-- Name: tv_displays; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tv_displays (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    agency_id text NOT NULL,
+    name text NOT NULL,
+    key_hash text NOT NULL,
+    created_by text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen timestamp with time zone,
+    revoked_at timestamp with time zone
+);
+
+
+--
 -- Name: unit_statuses; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -628,6 +1095,37 @@ CREATE TABLE public.unit_statuses (
     note text DEFAULT ''::text,
     updated_by text DEFAULT ''::text,
     updated_at timestamp with time zone
+);
+
+
+--
+-- Name: user_agencies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_agencies (
+    user_id integer NOT NULL,
+    agency_id text NOT NULL,
+    role text DEFAULT 'member'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: user_mfa; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_mfa (
+    user_id integer NOT NULL,
+    method text,
+    secret_enc text,
+    confirmed boolean DEFAULT false NOT NULL,
+    pending_method text,
+    pending_secret_enc text,
+    last_step bigint DEFAULT 0 NOT NULL,
+    failed_count integer DEFAULT 0 NOT NULL,
+    locked_until timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now(),
+    confirmed_at timestamp with time zone
 );
 
 
@@ -673,7 +1171,6 @@ CREATE TABLE public.users (
     home_base text,
     bio text,
     must_change_password boolean,
-    permissions jsonb,
     privacy jsonb,
     extra jsonb DEFAULT '{}'::jsonb,
     updated_at timestamp with time zone DEFAULT now(),
@@ -683,7 +1180,10 @@ CREATE TABLE public.users (
     avatar_color text,
     is_trainee boolean DEFAULT false NOT NULL,
     avatar_url text,
-    cover_url text
+    cover_url text,
+    theme text,
+    is_fto boolean DEFAULT false NOT NULL,
+    CONSTRAINT users_theme_check CHECK ((theme = ANY (ARRAY['light'::text, 'dark'::text, 'device'::text])))
 );
 
 
@@ -695,10 +1195,52 @@ ALTER TABLE ONLY public.events ALTER COLUMN id SET DEFAULT nextval('public.event
 
 
 --
--- Name: fto_supervisor_trainees id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: fleet_check_items id; Type: DEFAULT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.fto_supervisor_trainees ALTER COLUMN id SET DEFAULT nextval('public.fto_supervisor_trainees_id_seq'::regclass);
+ALTER TABLE ONLY public.fleet_check_items ALTER COLUMN id SET DEFAULT nextval('public.fleet_check_items_id_seq'::regclass);
+
+
+--
+-- Name: fleet_check_results id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fleet_check_results ALTER COLUMN id SET DEFAULT nextval('public.fleet_check_results_id_seq'::regclass);
+
+
+--
+-- Name: fleet_checks id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fleet_checks ALTER COLUMN id SET DEFAULT nextval('public.fleet_checks_id_seq'::regclass);
+
+
+--
+-- Name: incidents id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.incidents ALTER COLUMN id SET DEFAULT nextval('public.incidents_id_seq'::regclass);
+
+
+--
+-- Name: mfa_email_codes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_email_codes ALTER COLUMN id SET DEFAULT nextval('public.mfa_email_codes_id_seq'::regclass);
+
+
+--
+-- Name: mfa_recovery_codes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_recovery_codes ALTER COLUMN id SET DEFAULT nextval('public.mfa_recovery_codes_id_seq'::regclass);
+
+
+--
+-- Name: mfa_trusted_devices id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_trusted_devices ALTER COLUMN id SET DEFAULT nextval('public.mfa_trusted_devices_id_seq'::regclass);
 
 
 --
@@ -709,10 +1251,45 @@ ALTER TABLE ONLY public.passes ALTER COLUMN id SET DEFAULT nextval('public.passe
 
 
 --
+-- Name: password_resets id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets ALTER COLUMN id SET DEFAULT nextval('public.password_resets_id_seq'::regclass);
+
+
+--
+-- Name: shift_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shift_requests ALTER COLUMN id SET DEFAULT nextval('public.shift_requests_id_seq'::regclass);
+
+
+--
 -- Name: shifts id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.shifts ALTER COLUMN id SET DEFAULT nextval('public.shifts_id_seq'::regclass);
+
+
+--
+-- Name: training_cert_kinds id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.training_cert_kinds ALTER COLUMN id SET DEFAULT nextval('public.training_cert_kinds_id_seq'::regclass);
+
+
+--
+-- Name: training_certs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.training_certs ALTER COLUMN id SET DEFAULT nextval('public.training_certs_id_seq'::regclass);
+
+
+--
+-- Name: training_files id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.training_files ALTER COLUMN id SET DEFAULT nextval('public.training_files_id_seq'::regclass);
 
 
 --
@@ -804,27 +1381,35 @@ ALTER TABLE ONLY public.app_settings
 
 
 --
--- Name: employee_certs employee_certs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.employee_certs
-    ADD CONSTRAINT employee_certs_pkey PRIMARY KEY (employee_id, "position");
-
-
---
--- Name: employees employees_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.employees
-    ADD CONSTRAINT employees_pkey PRIMARY KEY (id);
-
-
---
 -- Name: events events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.events
     ADD CONSTRAINT events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: fleet_check_items fleet_check_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fleet_check_items
+    ADD CONSTRAINT fleet_check_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: fleet_check_results fleet_check_results_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fleet_check_results
+    ADD CONSTRAINT fleet_check_results_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: fleet_checks fleet_checks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fleet_checks
+    ADD CONSTRAINT fleet_checks_pkey PRIMARY KEY (id);
 
 
 --
@@ -836,6 +1421,22 @@ ALTER TABLE ONLY public.fleet_units
 
 
 --
+-- Name: fto_phase_status fto_phase_status_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fto_phase_status
+    ADD CONSTRAINT fto_phase_status_pkey PRIMARY KEY (agency_id, trainee_id, book, phase);
+
+
+--
+-- Name: fto_ratings fto_ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fto_ratings
+    ADD CONSTRAINT fto_ratings_pkey PRIMARY KEY (record_id, phase, grp, item);
+
+
+--
 -- Name: fto_records fto_records_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -844,27 +1445,11 @@ ALTER TABLE ONLY public.fto_records
 
 
 --
--- Name: fto_supervisor_deleted fto_supervisor_deleted_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: incidents incidents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.fto_supervisor_deleted
-    ADD CONSTRAINT fto_supervisor_deleted_pkey PRIMARY KEY (agency_id, name);
-
-
---
--- Name: fto_supervisor_notes fto_supervisor_notes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.fto_supervisor_notes
-    ADD CONSTRAINT fto_supervisor_notes_pkey PRIMARY KEY (agency_id);
-
-
---
--- Name: fto_supervisor_trainees fto_supervisor_trainees_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.fto_supervisor_trainees
-    ADD CONSTRAINT fto_supervisor_trainees_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.incidents
+    ADD CONSTRAINT incidents_pkey PRIMARY KEY (id);
 
 
 --
@@ -881,6 +1466,38 @@ ALTER TABLE ONLY public.message_reactions
 
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mfa_email_codes mfa_email_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_email_codes
+    ADD CONSTRAINT mfa_email_codes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mfa_recovery_codes mfa_recovery_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_recovery_codes
+    ADD CONSTRAINT mfa_recovery_codes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mfa_trusted_devices mfa_trusted_devices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_trusted_devices
+    ADD CONSTRAINT mfa_trusted_devices_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: mfa_trusted_devices mfa_trusted_devices_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.mfa_trusted_devices
+    ADD CONSTRAINT mfa_trusted_devices_token_hash_key UNIQUE (token_hash);
 
 
 --
@@ -908,6 +1525,22 @@ ALTER TABLE ONLY public.notifications
 
 
 --
+-- Name: parent_admins parent_admins_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.parent_admins
+    ADD CONSTRAINT parent_admins_pkey PRIMARY KEY (user_id);
+
+
+--
+-- Name: parent_companies parent_companies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.parent_companies
+    ADD CONSTRAINT parent_companies_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: passes passes_agency_id_name_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -921,6 +1554,14 @@ ALTER TABLE ONLY public.passes
 
 ALTER TABLE ONLY public.passes
     ADD CONSTRAINT passes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: password_resets password_resets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets
+    ADD CONSTRAINT password_resets_pkey PRIMARY KEY (id);
 
 
 --
@@ -948,6 +1589,14 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
+-- Name: security_settings security_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.security_settings
+    ADD CONSTRAINT security_settings_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: seen_coverage_gaps seen_coverage_gaps_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -961,6 +1610,14 @@ ALTER TABLE ONLY public.seen_coverage_gaps
 
 ALTER TABLE ONLY public.seen_weather_alerts
     ADD CONSTRAINT seen_weather_alerts_pkey PRIMARY KEY (agency_id, alert_id);
+
+
+--
+-- Name: shift_requests shift_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shift_requests
+    ADD CONSTRAINT shift_requests_pkey PRIMARY KEY (id);
 
 
 --
@@ -980,11 +1637,83 @@ ALTER TABLE ONLY public.sync_state
 
 
 --
+-- Name: training_cert_kinds training_cert_kinds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.training_cert_kinds
+    ADD CONSTRAINT training_cert_kinds_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: training_cert_kinds_seeded training_cert_kinds_seeded_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.training_cert_kinds_seeded
+    ADD CONSTRAINT training_cert_kinds_seeded_pkey PRIMARY KEY (agency_id);
+
+
+--
+-- Name: training_certs training_certs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.training_certs
+    ADD CONSTRAINT training_certs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: training_files training_files_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.training_files
+    ADD CONSTRAINT training_files_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: training_settings training_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.training_settings
+    ADD CONSTRAINT training_settings_pkey PRIMARY KEY (agency_id);
+
+
+--
+-- Name: tv_displays tv_displays_key_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tv_displays
+    ADD CONSTRAINT tv_displays_key_hash_key UNIQUE (key_hash);
+
+
+--
+-- Name: tv_displays tv_displays_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tv_displays
+    ADD CONSTRAINT tv_displays_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: unit_statuses unit_statuses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.unit_statuses
     ADD CONSTRAINT unit_statuses_pkey PRIMARY KEY (agency_id, unit_name);
+
+
+--
+-- Name: user_agencies user_agencies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_agencies
+    ADD CONSTRAINT user_agencies_pkey PRIMARY KEY (user_id, agency_id);
+
+
+--
+-- Name: user_mfa user_mfa_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_mfa
+    ADD CONSTRAINT user_mfa_pkey PRIMARY KEY (user_id);
 
 
 --
@@ -1019,17 +1748,24 @@ CREATE UNIQUE INDEX idx_fleet_agency_unit ON public.fleet_units USING btree (age
 
 
 --
+-- Name: idx_fleet_check_items_scope; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_fleet_check_items_scope ON public.fleet_check_items USING btree (agency, unit_type);
+
+
+--
+-- Name: idx_fleet_checks_unit; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_fleet_checks_unit ON public.fleet_checks USING btree (agency, unit, check_date);
+
+
+--
 -- Name: idx_fto_records_agency; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_fto_records_agency ON public.fto_records USING btree (agency_id, lower(trainee));
-
-
---
--- Name: idx_fto_sup_agency_name; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX idx_fto_sup_agency_name ON public.fto_supervisor_trainees USING btree (agency_id, lower(name));
 
 
 --
@@ -1047,10 +1783,31 @@ CREATE INDEX idx_messages_to_unread ON public.messages USING btree (to_user, is_
 
 
 --
+-- Name: idx_mfa_recovery_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_mfa_recovery_user ON public.mfa_recovery_codes USING btree (user_id);
+
+
+--
 -- Name: idx_notif_agency_created; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_notif_agency_created ON public.notifications USING btree (agency_id, created_at DESC);
+
+
+--
+-- Name: idx_password_resets_ip; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_password_resets_ip ON public.password_resets USING btree (ip, created_at);
+
+
+--
+-- Name: idx_password_resets_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_password_resets_user ON public.password_resets USING btree (user_id, created_at);
 
 
 --
@@ -1075,10 +1832,66 @@ CREATE INDEX idx_shifts_date ON public.shifts USING btree (date);
 
 
 --
+-- Name: idx_user_agencies_agency; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_user_agencies_agency ON public.user_agencies USING btree (agency_id);
+
+
+--
 -- Name: idx_users_username; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX idx_users_username ON public.users USING btree (lower(username));
+
+
+--
+-- Name: incidents_agency_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX incidents_agency_idx ON public.incidents USING btree (agency, created_at DESC);
+
+
+--
+-- Name: shift_requests_agency_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX shift_requests_agency_status ON public.shift_requests USING btree (agency_id, status);
+
+
+--
+-- Name: shift_requests_shift; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX shift_requests_shift ON public.shift_requests USING btree (shift_id);
+
+
+--
+-- Name: training_cert_kinds_uq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX training_cert_kinds_uq ON public.training_cert_kinds USING btree (agency_id, lower(name));
+
+
+--
+-- Name: training_certs_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX training_certs_user_idx ON public.training_certs USING btree (agency_id, user_id);
+
+
+--
+-- Name: training_files_owner_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX training_files_owner_idx ON public.training_files USING btree (agency_id, owner_type, owner_id);
+
+
+--
+-- Name: tv_displays_agency; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX tv_displays_agency ON public.tv_displays USING btree (agency_id);
 
 
 --
@@ -1098,47 +1911,24 @@ ALTER TABLE ONLY public.agency_weather_alerts
 
 
 --
+-- Name: fleet_check_results fleet_check_results_check_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fleet_check_results
+    ADD CONSTRAINT fleet_check_results_check_id_fkey FOREIGN KEY (check_id) REFERENCES public.fleet_checks(id) ON DELETE CASCADE;
+
+
+--
+-- Name: fto_ratings fto_ratings_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fto_ratings
+    ADD CONSTRAINT fto_ratings_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.fto_records(id) ON DELETE CASCADE;
+
+
+--
 -- PostgreSQL database dump complete
 --
 
-\unrestrict tUgc04bQcWg7exe6gUCJ19EqhJZkfwwJrpVZWu22DKCgGV0uMFzImlHPIqo4xDV
+\unrestrict 9JCkRi5FzBp622pWsislagdJ6YF8q2MwqnzrgonBN2Z2pbXusutMR6fEj6IrAVF
 
---
--- v2: themes and TV displays
---
-ALTER TABLE public.users ADD COLUMN IF NOT EXISTS theme text CHECK (theme IN ('light','dark','device'));
-ALTER TABLE public.agencies ADD COLUMN IF NOT EXISTS default_theme text NOT NULL DEFAULT 'device' CHECK (default_theme IN ('light','dark','device'));
-CREATE TABLE IF NOT EXISTS public.tv_displays (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  agency_id text NOT NULL,
-  name text NOT NULL,
-  key_hash text NOT NULL UNIQUE,
-  created_by text,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  last_seen timestamptz,
-  revoked_at timestamptz
-);
-CREATE INDEX IF NOT EXISTS tv_displays_agency ON public.tv_displays(agency_id);
-
-CREATE TABLE IF NOT EXISTS public.shift_requests (
-    id serial PRIMARY KEY,
-    agency_id text NOT NULL,
-    type text NOT NULL,                       -- TRADE, TIME_OFF, PICKUP
-    status text NOT NULL DEFAULT 'PENDING',   -- PENDING_PEER, PENDING, APPROVED, DENIED, CANCELLED
-    requester_id integer NOT NULL,
-    requester_name text DEFAULT '',
-    peer_id integer,
-    peer_name text DEFAULT '',
-    shift_id integer,
-    peer_shift_id integer,
-    start_date text DEFAULT '',
-    end_date text DEFAULT '',
-    reason text DEFAULT '',
-    peer_response text DEFAULT '',
-    decided_by text DEFAULT '',
-    decided_at timestamp with time zone,
-    decision_note text DEFAULT '',
-    created_at timestamp with time zone DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS shift_requests_agency_status ON public.shift_requests (agency_id, status);
-CREATE INDEX IF NOT EXISTS shift_requests_shift ON public.shift_requests (shift_id);

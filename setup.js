@@ -54,6 +54,7 @@ async function main(){
     DEFAULT_AGENCY_ID:id,DEFAULT_AGENCY_NAME:name,APP_TZ:tz}};
   fs.writeFileSync(__dirname+'/ecosystem.config.js','module.exports={apps:['+JSON.stringify(cfg,null,2)+']};\n',{mode:0o600});
   console.log('\nDone. Wrote ecosystem.config.js (keep it private).');
+  if(!fs.existsSync(__dirname+'/web/dist/index.html')) console.log('Build the web app first:  npm run build');
   console.log('Start with:  pm2 start ecosystem.config.js');
   console.log('Then open http://YOUR-SERVER:'+port+' and log in as '+user+'.');
   await pool.end(); rl.close();

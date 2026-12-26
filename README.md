@@ -1,82 +1,46 @@
 # EMSBoard
 
 Shift scheduling, crew assignment and live unit status for EMS
-agencies. A Node.js + PostgreSQL web app with a desktop page, a
-mobile page and a full-screen TV display.
+agencies. A Node.js + PostgreSQL server with a React web app that
+works on desktop and phones (it can be installed to a phone's home
+screen) and a full-screen TV display.
 
-Each install is its own board for one agency. You start with an
-empty database and create your own admin account.
+Each install is its own board for one agency, or for a company that
+runs several agencies. You start with an empty database and create
+your own admin account.
 
 ## Features
 
-- **Dashboard**: coverage summary, shifts on now and incoming,
-  unit status, weather and NWS alerts
+- **Dashboard**: coverage summary, shifts on now and incoming, unit
+  status, weather and NWS alerts, road conditions, crew gaps
 - **Dispatch**: per-unit status (Available, Enroute, At Scene,
-  Transport, At Facility, Lunch, Out of Service, Off Duty).
-  Units whose shift has not started show their start time
-- **Shifts and crew**: add and edit shifts with 24-hour time
-  wheels, crew pickers sorted A to Z, and overlap warnings
-- **Messages**: direct messages between users, with notifications
-- **Users and roles**: permission-based access, FTO trainee flag,
-  accounts that can be hidden from lists
-- **TV mode**: full-screen display with a long-lived TV login,
-  auto-refresh, NWS alert bar, safety message bar, unit status
-  bar and seasonal holiday themes
-- **Mobile page**: lightweight view for phones
-
-## Screenshots
-
-**Dashboard: coverage, shifts on now, weather and road conditions**
-
-![Dashboard: coverage, shifts on now, weather and road conditions](docs/screenshots/dashboard.png)
-
-**Dispatch board with live unit status**
-
-![Dispatch board with live unit status](docs/screenshots/dispatch.png)
-
-**Shifts and crew**
-
-![Shifts and crew](docs/screenshots/shifts.png)
-
-**Edit shift with 24-hour time wheels**
-
-![Edit shift with 24-hour time wheels](docs/screenshots/edit-shift.png)
-
-**TV display**
-
-![TV display](docs/screenshots/tv.png)
-
-**Mobile page**
-
-![Mobile page](docs/screenshots/mobile.png)
-
-**Calendar**
-
-![Calendar](docs/screenshots/calendar.png)
-
-**Fleet**
-
-![Fleet](docs/screenshots/fleet.png)
-
-**Messages**
-
-![Messages](docs/screenshots/messages.png)
-
-**People**
-
-![People](docs/screenshots/people.png)
-
-**Profile**
-
-![Profile](docs/screenshots/profile.png)
-
-**Safety**
-
-![Safety](docs/screenshots/safety.png)
-
-**Training**
-
-![Training](docs/screenshots/training.png)
+  Transport, At Facility, Lunch, Out of Service, Off Duty)
+- **Live map**: unit locations shared from phones, with agency-level
+  location settings
+- **Shifts and crew**: shifts with 24-hour times, crew pickers,
+  overlap warnings, open shifts, crew minimums per unit type,
+  call-outs that reopen a shift, and copy-a-day drafts that stay
+  hidden until published
+- **Requests**: shift trades, time-off requests and pick-up requests
+  with supervisor approval
+- **Fleet**: units, road passes, and daily vehicle checks with
+  checklists per unit type (import a checklist from Excel, CSV,
+  Word, PDF or pasted text)
+- **Training**: FTO trainee records and skill ratings, certification
+  tracking with expiry dates, training files and links
+- **Safety**: a pinned safety message for the whole agency
+- **Messages and profiles**: direct messages, notifications, profile
+  photos and posts
+- **People and roles**: Member, Dispatcher, Supervisor, Agency Admin
+  and Site Admin, with member privacy controls
+- **Sign-in security**: optional two-step sign-in (authenticator app
+  or emailed code, recovery codes, trusted devices) that a Site Admin
+  can require, and emailed password-reset codes
+- **Companies**: a parent company can own several agencies, with a
+  roll-up page, an agency switcher, shared staff and staff transfers
+- **TV displays**: per-display keys, auto-refresh, alert and safety
+  bars, seasonal holiday themes
+- **Light and dark themes**, set per person or per agency
 
 ## Install
 
@@ -88,11 +52,15 @@ Requirements: a current Node.js LTS and PostgreSQL.
         CREATE ROLE emsboard_user LOGIN PASSWORD 'choose-a-password';
         CREATE DATABASE emsboard OWNER emsboard_user;
 
-2. Install dependencies:
+2. Install the server's dependencies:
 
         npm install --omit=dev
 
-3. Run the setup wizard:
+3. Build the web app:
+
+        npm run build
+
+4. Run the setup wizard:
 
         node setup.js
 
@@ -101,7 +69,7 @@ Requirements: a current Node.js LTS and PostgreSQL.
    your agency and admin account, a random JWT secret, and an
    `ecosystem.config.js` file (keep that file private).
 
-4. Start the server:
+5. Start the server:
 
         pm2 start ecosystem.config.js
 
@@ -114,34 +82,18 @@ of it for anything beyond a local network.
 
 ## TV display
 
-The TV page (`/tv.html`) is meant for a wall display. Give it its own
-login so a real person's account is never left signed in on a TV.
+The TV page is `/tv`. Each display has its own key, so a person's
+account is never left signed in on a wall screen.
 
-1. Sign in as your admin, open Settings and choose Add User. Create an
-   account with username `tv`, role **Viewer** and a strong password.
-   Accounts named `tv` are hidden from crew lists and staffing screens.
-2. On the TV's browser, open `http://your-server:PORT/tv.html` and sign
-   in as `tv`. The page keeps that login for 365 days.
-3. The TV login is limited. It can only read the dashboard, agency and
-   weather alert data. It cannot change anything.
-4. After a year the TV asks for a login again. Sign in again to renew.
-   After you update the app, reload the TV page (F5) to load the new code.
+1. Sign in as an admin and open Settings, then System, then TV displays.
+2. Add a display and give it a name. Copy the link it shows.
+3. Open that link in the TV's browser. It looks like
+   `http://your-server:PORT/tv?key=...`. Treat it like a password,
+   because anyone who has it can view the board.
+4. To stop a display, reset its key or remove it. After you update the
+   app, reload the TV page (F5).
 
-For a TV with no keyboard, an admin can create a ready-made link from
-any computer. Replace the values in capitals:
-
-    TOKEN=$(curl -s -X POST http://SERVER:PORT/api/login \
-      -H 'Content-Type: application/json' \
-      -d '{"username":"ADMIN","password":"PASSWORD"}' \
-      | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
-    curl -s -X POST http://SERVER:PORT/api/tv-token \
-      -H "Authorization: Bearer $TOKEN" \
-      -H 'Content-Type: application/json' \
-      -d '{"username":"tv"}'
-
-The reply includes a `url` such as `/tv.html#token=...`. Open
-`http://SERVER:PORT` plus that url on the TV. Treat the link like a
-password, because anyone who has it can view the board.
+A TV key can only read the dashboard, agency and weather data.
 
 ## Optional settings
 
@@ -150,16 +102,20 @@ No API keys go in files or environment variables. Enter them in Settings, where 
 - Air quality: paste your AirNow key under Settings > Integrations.
 - Road conditions: pick your main state under Settings > Road Conditions, then paste each state's API key under Live feeds.
 
-Email notifications stay off until SMTP is configured.
+Email (password resets, notifications, emailed sign-in codes) stays off until SMTP is configured in Settings.
+
+Two-step sign-in secrets are encrypted in the database with a key
+derived from `JWT_SECRET`. To use a separate key, set `MFA_KEY`.
 
 ## Project layout
 
     server.js           API server (Node.js)
     setup.js            first-run setup wizard
     schema.sql          empty database schema
-    public/index.html   desktop app
-    public/mobile.html  mobile page
-    public/tv.html      TV display
+    migrations/         changes for upgrading an existing install
+    web/                the React web app (source)
+    web/dist/           the built web app, made by npm run build
+    public/             logos
 
 ## Live road conditions
 
@@ -190,23 +146,40 @@ Settings > Integrations > Weather & Air Quality. Weather uses your agency's city
 
 - Shift times are 24-hour, for example `18:00 - 06:00`.
 - Overnight shifts are supported.
-- TV logins use a separate token. It can only read the
-  dashboard, agency and weather alert data.
-- After changing `server.js`, restart the process. Pages in
-  `public/` only need a browser hard refresh; a TV display needs
-  a full page reload.
+- After changing `server.js`, restart the process. After changing
+  anything in `web/`, run `npm run build`, then hard refresh the
+  browser. A TV display needs a full page reload.
+- To use the app on a phone, open it in the phone's browser and choose
+  Add to Home Screen.
 
 ## License
 
 MIT. See `LICENSE`.
 
-## Upgrading to v2
+## Upgrading from v2
 
-New installs get everything from `schema.sql`.
+v3 replaces the old pages (the classic desktop, mobile and TV pages)
+with the new web app. The old `/tv.html` and `/mobile` pages and the
+old TV login are gone. TV displays that already use a key keep working
+at `/tv?key=...`.
 
-If you already run v1, apply the two migrations before starting v2:
+1. Back up your database: `pg_dump YOUR_DB > backup.sql`.
+2. Get the new code, then:
 
-    psql -d YOUR_DB -f migrations/010_themes.sql -f migrations/011_tv_displays.sql
+        npm install --omit=dev
+        npm run build
 
-v2 adds light/dark themes and a new design. TV screens now use per-display keys
-(Settings, TV Displays). The old TV login is gone.
+3. Add the new table and columns:
+
+        psql -d YOUR_DB -f migrations/010_themes.sql -f migrations/013_fto_ratings.sql
+
+4. Restart the server. On first start, accounts with the old Viewer
+   role become Members, and accounts with the old FTO role become
+   Members with the FTO box ticked. Required tables for the new
+   features are created automatically.
+5. After a day of normal use, remove what the new version no longer
+   uses (back up first):
+
+        psql -d YOUR_DB -f migrations/014_fto_drop_data_column.sql -f migrations/015_drop_employees_fto_supervisor.sql
+
+   Run migration 014 only once you have checked FTO ratings look right.

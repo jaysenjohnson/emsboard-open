@@ -1,0 +1,27 @@
+/* Design tokens. Everything in the app reads these; nothing else sets colors. */
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  --r:12px; --r-sm:8px; --gap:14px;
+  --brand:#C1272D; --accent:#FFD100;
+  --ok:#1f9d55; --warn:#d97706; --bad:#dc2626; --info:#2563eb;
+}
+[data-theme="dark"]{
+  --cover-a:#1b2b49; --cover-b:#2b4a7a;
+  --bg:#0b1220; --surface:#111b2e; --surface2:#16233a; --nav:#0a111f; --border:#22314b;
+  --text:#e8eef9; --muted:#8fa3c2; --shadow:0 1px 2px rgba(0,0,0,.35);
+  --ok-bg:rgba(31,157,85,.16); --warn-bg:rgba(217,119,6,.18); --bad-bg:rgba(220,38,38,.18); --info-bg:rgba(37,99,235,.2);
+  --hover:rgba(255,255,255,.06); --active:rgba(255,255,255,.1);
+}
+[data-theme="light"]{
+  --cover-a:#c9daf6; --cover-b:#e7eefb;
+  --bg:#f1f4f9; --surface:#ffffff; --surface2:#f5f7fb; --nav:#ffffff; --border:#dde3ee;
+  --text:#0f1b2d; --muted:#5b6b85; --shadow:0 1px 2px rgba(16,24,40,.06);
+  --ok-bg:#e6f6ec; --warn-bg:#fdf1de; --bad-bg:#fde8e8; --info-bg:#e6eefc;
+  --hover:rgba(15,27,45,.05); --active:rgba(15,27,45,.09);
+}
+*{box-sizing:border-box}
+html,body,#root{height:100%;margin:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--info)}
+h1,h2,h3{margin:0}

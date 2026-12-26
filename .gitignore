@@ -3,3 +3,5 @@ ecosystem.config.js
 .env
 *.log
 uploads/
+web/node_modules/
+web/dist/
